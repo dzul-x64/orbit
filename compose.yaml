@@ -1,0 +1,52 @@
+services:
+  mariadb:
+    image: mariadb:13
+    command: >
+      --default-authentication-plugin=mysql_native_password
+      --default-storage-engine=InnoDB
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --innodb-buffer-pool-size=256M
+    environment:
+      MARIADB_ROOT_PASSWORD: orbit_root_dev
+      MARIADB_DATABASE: orbit
+      MARIADB_USER: orbit
+      MARIADB_PASSWORD: orbit_dev
+      MARIADB_CHARACTER_SET: utf8mb4
+      MARIADB_COLLATION: utf8mb4_unicode_ci
+    volumes:
+      - orbit_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    ports:
+      - "3306:3306"
+
+  # Optional placeholders - implement Containerfiles when services are built
+  api:
+    image: orbit/api:local
+    build:
+      context: ./apps/api
+      dockerfile: Containerfile
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://orbit:orbit_dev@mariadb:3306/orbit
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+
+  web:
+    image: orbit/web:local
+    build:
+      context: ./apps/web
+      dockerfile: Containerfile
+    ports:
+      - "5173:5173"
+
+volumes:
+  orbit_db_data:

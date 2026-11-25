@@ -1,0 +1,7 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": ["apps/api/src/index.ts"],
+  "tsconfig": "apps/api/tsconfig.json",
+  "out": "docs/api-reference",
+  "exclude": ["**/styled-system/**", "**/node_modules/**", "**/tests/**"]
+}

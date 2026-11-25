@@ -1,0 +1,9 @@
+{
+  "status": "Fail",
+  "structural": false,
+  "behavioral": false,
+  "semantic": false,
+  "skipped": [
+    "behavioral"
+  ]
+}

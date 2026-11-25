@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1795399147727,
+      "tag": "0000_lively_hannibal_king",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+node_modules/
+dist/
+apps/web/styled-system/
+docs/api-reference/
+*.lock

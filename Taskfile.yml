@@ -1,0 +1,75 @@
+version: "3"
+
+vars:
+  API_DIR: apps/api
+  WEB_DIR: apps/web
+
+tasks:
+  codegen:css:
+    desc: "Generate Panda CSS type-safe system"
+    dir: "{{.WEB_DIR}}"
+    cmds:
+      - bun x panda codegen
+
+  db:sync:
+    desc: "Terapkan migrasi SQL inkremental (idempoten, tanpa data loss)"
+    dir: "{{.API_DIR}}"
+    cmds:
+      - mariadb -u orbit -porbit_dev -h 127.0.0.1 orbit < drizzle/0002_add_missing_tables.sql
+
+  typecheck:
+    desc: "Gate 1: Static type checking via TypeScript compiler"
+    deps: [codegen:css]
+    cmds:
+      - bun x tsc --noEmit --project {{.API_DIR}}/tsconfig.json
+      - bun x tsc --noEmit --project {{.WEB_DIR}}/tsconfig.json
+
+  lint:
+    desc: "Gate 2: Code quality verification via Biome"
+    cmds:
+      - bun x biome check .
+
+  format:
+    desc: "Auto-format codebase via Biome"
+    cmds:
+      - bun x biome format --write .
+
+  test:unit:
+    desc: "Gate 3A: Unit tests (Solver bitmask, PRNG, invariants) - 0ms I/O"
+    cmds:
+      - bun test {{.API_DIR}}/tests/unit
+      - bun test {{.API_DIR}}/src/tests/unit
+
+  # @impl:TEST-01 — serial file execution prevents cross-file DB state races.
+  test:integration:
+    desc: "Gate 3B: Integration tests (Drizzle, Elysia, SSE)"
+    cmds:
+      - bun test --parallel=1 {{.API_DIR}}/tests/integration
+      - bun test --parallel=1 {{.API_DIR}}/src/tests/integration
+
+  test:
+    desc: "Gate 3: Automated test suite execution"
+    cmds:
+      - task: test:unit
+      - task: test:integration
+
+  build:
+    desc: "Gate 4: Compile production distribution bundles"
+    deps: [codegen:css]
+    cmds:
+      - bun run --filter @orbit/api build
+      - bun run --filter @orbit/web build
+
+  docs:verify:
+    desc: "Gate 5: Strict TypeDoc & TSDoc validation"
+    cmds:
+      - bun x typedoc
+
+  ci:
+    desc: "Master Verification Pipeline (Menjalankan seluruh 5 Gerbang)"
+    cmds:
+      - task: typecheck
+      - task: lint
+      - task: test
+      - task: build
+      - task: docs:verify

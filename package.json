@@ -1,0 +1,23 @@
+{
+  "name": "orbit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ORBIT - Operational Rescheduling & Batch Instruction Timetabling (scaffolding only, no business logic)",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "task typecheck",
+    "lint": "task lint",
+    "format": "task format",
+    "test:unit": "task test:unit",
+    "test:integration": "task test:integration",
+    "test": "task test",
+    "build": "task build",
+    "ci": "task ci"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.1.0",
+    "typescript": "^5.8.0"
+  }
+}
