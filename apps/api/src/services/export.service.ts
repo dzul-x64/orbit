@@ -77,14 +77,14 @@ export async function exportSchedulePdf(scheduleId: string): Promise<Buffer> {
   const drawPage = (page: DrawablePage, pageNumber: number) => {
     // Header band in gold with ink title.
     page.drawRectangle({ x: 0, y: HEIGHT - 90, width: WIDTH, height: 90, color: GOLD });
-    page.drawText("ORBIT - Jadwal Perkuliahan", {
+    page.drawText("ORBIT - Class Schedule", {
       x: 40,
       y: HEIGHT - 45,
       size: 20,
       font,
       color: INK,
     });
-    page.drawText(`Schedule ID: ${scheduleId}  |  Hal. ${pageNumber}`, {
+    page.drawText(`Schedule ID: ${scheduleId}  |  Page ${pageNumber}`, {
       x: 40,
       y: HEIGHT - 70,
       size: 10,

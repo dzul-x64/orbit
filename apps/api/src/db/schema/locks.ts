@@ -9,7 +9,7 @@ export const softLocks = mysqlTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     roomId: varchar("room_id", { length: 36 }).notNull(),
-    dayOfWeek: int("day_of_week").notNull(), // 0 = Senin, ..., 4 = Jumat
+    dayOfWeek: int("day_of_week").notNull(), // 0 = Monday, ..., 4 = Friday
     startTick: int("start_tick").notNull(),
     ticketId: varchar("ticket_id", { length: 36 }), // nullable: lock created before ticket
     expiresAt: timestamp("expires_at").notNull(),

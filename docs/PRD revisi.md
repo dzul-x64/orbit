@@ -1,325 +1,322 @@
 # MASTER PRODUCT REQUIREMENTS DOCUMENT (PRD)
 ## ORBIT: Operational Rescheduling & Batch Instruction Timetabling
 
-| Atribut Dokumen | Detail Spesifikasi |
+| Document Attribute | Specification Detail |
 | :--- | :--- |
-| **Kode Dokumen** | `GL01-ORBIT-PRD-v1.1` |
-| **Status** | REVISED BASELINE — keputusan FDD disepakati; rekonsiliasi dokumen untuk review, belum diverifikasi terhadap implementasi |
-| **Konteks Terpadu** | 1. Tugas Besar Rekayasa Perangkat Lunak (Teknik Informatika - ITERA)<br>2. GDGOC ITB Stack 2026 (*Case 1: Smarter Campus and Learning*) |
-| **Metodologi SDLC** | Hybrid Scrum / Extreme Programming (XP) |
-| **Tech Stack Resmi** | Bun v1.4+, TypeScript Strict, ElysiaJS v1.4+, TypeBox, Drizzle ORM v0.45+, MariaDB 13.x (InnoDB), SolidJS v1.9+, Panda CSS v2.x, Vite v6.x, Biome v2.x |
+| **Document Code** | `GL01-ORBIT-PRD-v1.1` |
+| **Status** | REVISED BASELINE — FDD decisions agreed; document reconciliation for review, not yet verified against implementation |
+| **Unified Context** | 1. Software Engineering Final Project (Informatics Engineering - ITERA)<br>2. GDGOC ITB Stack 2026 (*Case 1: Smarter Campus and Learning*) |
+| **SDLC Methodology** | Hybrid Scrum / Extreme Programming (XP) |
+| **Official Tech Stack** | Bun v1.4+, TypeScript Strict, ElysiaJS v1.4+, TypeBox, Drizzle ORM v0.45+, MariaDB 13.x (InnoDB), SolidJS v1.9+, Panda CSS v2.x, Vite v6.x, Biome v2.x |
 
 ---
 
-## 0. Riwayat revisi dan otoritas
+## 0. Revision History and Authority
 
-v1.1 merekonsiliasi PRD v1.0 dengan FDD v1.0 §11 (R-01–R-19). ID lama dipertahankan; FR-SCHED-11–13 ditambahkan untuk kebutuhan lintas role. PRD adalah sumber aturan bisnis, FDD sumber pengalaman pengguna, TDD sumber kontrak teknis. Ketentuan bisnis yang tidak direvisi tetap berlaku. Rincian teknis baru dalam TDD masih memerlukan review; tidak ada klaim fitur telah diimplementasikan. Jika tech stack v1.0 masih menyebut TTL SOFT_LOCK 15 menit, ketentuan tersebut tidak berlaku bagi tiket waiting.
-
----
-
-## 1. Ringkasan Eksekutif & Visi Produk
-
-### 1.1 Pernyataan Masalah (*Problem Statement*)
-Penyusunan dan pengelolaan jadwal perkuliahan di lingkungan perguruan tinggi (khususnya Institut Teknologi Sumatera / ITERA) masih terfragmentasi di berbagai tautan Google Spreadsheet terpisah antara tingkat Tahap Persiapan Bersama (TPB), Mata Kuliah Umum (MKU), Fakultas, dan Program Studi. Ketidakterhubungan ini memicu tiga masalah kritis:
-1. **Bentrok Jadwal Tak Terdeteksi:** Suntingan manual pada satu *spreadsheet* tidak memvalidasi jadwal mahasiswa lintas tingkat atau mahasiswa yang mengulang mata kuliah prasyarat (*retaking courses*).
-2. **Ketidakpatuhan Aturan Akademik Diskrit:** Kesalahan alokasi durasi SKS (50 menit teori vs. 170 menit praktikum), pengabaian waktu jeda perpindahan ruangan (15 menit), serta pelanggaran waktu ibadah/istirahat (*blackout window*).
-3. **Kekacauan *Reschedule* di Tengah Semester:** Pengajuan jadwal pengganti atau tukar menukar jadwal antar-dosen dilakukan secara informal melalui pesan singkat, memakan waktu berhari-hari untuk diverifikasi, dan sering berujung pada perebutan ruangan (*double-booking*) atau perubahan mendadak di hari-H.
-
-### 1.2 Visi & Solusi Produk
-**ORBIT** adalah platform web penjadwalan perkuliahan terpusat yang menggabungkan **komputasi optimasi penjadwalan deterministik berbasis kendala matematis diskrit** dengan **orkestrasi perubahan jadwal dinamis (*reschedule* & *direct swap*) di tengah semester berjalan**. ORBIT menjamin **0% toleransi bentrok (*Hard Constraint*)** hingga ke tingkat Nomor Induk Mahasiswa (NIM) individu dan memangkas waktu persetujuan perubahan jadwal dari hitungan hari menjadi hitungan jam dengan pembatalan otomatis H-1.
-
-### 1.3 Strategi Cakupan Rilis (*Release Scope Strategy*)
-Dokumen ini memayungi dua skala target:
-* **Cakupan MVP (*Initial Release / GDGOC Stack 2026*):** Dibatasi secara terukur pada **1 Program Studi (Teknik Informatika)** dan **10 Ruangan Fisik (Lab & Kelas/GKU)** dengan siklus penuh dari impor atomik hingga *worker* H-1.
-* **Cakupan Penuh (*Enterprise Campus Scale / SKPL ITERA*):** Mendukung multi-program studi, manajemen kuota *blackout* Gedung Kuliah Umum (GKU) lintas unit, hingga kapasitas $\le 300$ kelas per eksekusi solver ($\le 60$ detik) dan $\le 500$ pengguna konkuren.
+v1.1 reconciles PRD v1.0 with FDD v1.0 §11 (R-01–R-19). Old IDs retained; FR-SCHED-11–13 added for cross-role needs. PRD is the source of business rules, FDD source of user experience, TDD source of technical contracts. Business requirements not revised remain in force. New technical details in TDD still need review; no feature claim has been implemented. If v1.0 tech stack still states TTL SOFT_LOCK 15 minutes, that provision does not apply to waiting tickets.
 
 ---
 
-## 2. Karakteristik Pengguna & Matriks Otorisasi (RBAC)
+## 1. Executive Summary & Product Vision
 
-Seluruh pengguna mengakses sistem melalui autentikasi **Dual JWT (12-jam Access Token & 3-hari Refresh Token)** dengan kata sandi yang di-*hash* menggunakan **Native Bun Argon2id**.
+### 1.1 Problem Statement
+Course schedule preparation and management in the higher education environment (especially Institut Teknologi Sumatera / ITERA) remains fragmented across separate Google Spreadsheet links between the Joint Preparation Stage (TPB), General Courses (MKU), Faculties, and Study Programs. This disconnection triggers three critical problems:
+1. **Undetected Schedule Conflicts:** Manual edits to one *spreadsheet* do not validate student schedules across levels or students retaking prerequisite courses (*retaking courses*).
+2. **Discrete Academic Rule Non-Compliance:** SKS duration allocation errors (50 minutes theory vs. 170 minutes practicum), ignoring room transition buffer time (15 minutes), and violation of worship/break windows (*blackout window*).
+3. **Mid-Semester *Reschedule* Chaos:** Substitute schedule or lecturer-to-lecturer swap requests are handled informally via short messages, taking days to verify, and often resulting in room grabbing (*double-booking*) or sudden changes on H-day.
 
-| Peran (*Role Code*) | Deskripsi Aktor | Hak Akses Utama |
+### 1.2 Product Vision & Solution
+**ORBIT** is a centralized web course scheduling platform that combines **deterministic discrete-constraint mathematical scheduling optimization computation** with **dynamic schedule change orchestration (*reschedule* & *direct swap*) during the ongoing semester**. ORBIT guarantees **0% conflict tolerance (*Hard Constraint*)** down to the individual Student ID (NIM) level and cuts schedule change approval time from days to hours with automatic H-1 cancellation.
+
+### 1.3 Release Scope Strategy
+This document covers two target scales:
+* **MVP Scope (*Initial Release / GDGOC Stack 2026*):** Measurably limited to **1 Study Program (Informatics Engineering)** and **10 Physical Rooms (Lab & Classroom/GKU)** with full cycle from atomic import to H-1 *worker*.
+* **Full Scope (*Enterprise Campus Scale / SKPL ITERA*):** Supports multiple study programs, cross-unit GKU general lecture building *blackout* quota management, up to capacity of $\le 300$ classes per solver execution ($\le 60$ seconds) and $\le 500$ concurrent users.
+
+---
+
+## 2. User Characteristics & Authorization Matrix (RBAC)
+
+All users access the system via **Dual JWT (12-hour Access Token & 3-day Refresh Token)** authentication with passwords *hashed* using **Native Bun Argon2id**.
+
+| Role (*Role Code*) | Actor Description | Main Access Rights |
 | :--- | :--- | :--- |
-| **Admin BAAK / Operator** (`BAAK`) | Staf administrasi akademik pengelola jadwal induk dan ruang bersama. | - Mengelola data master & kuota *blackout* ruang GKU.<br>- Mengunggah berkas `.xlsx` terpadu secara atomik.<br>- Menjalankan solver deterministik dengan *Fixed Random Seed*.<br>- Menyesuaikan kelas `UNASSIGNED` via *drag-and-drop*.<br>- Mengeksekusi *Emergency Override (Force Approve)* pada hari-H. |
-| **Ketua Program Studi** (`KAPRODI`) | Otorisator tertinggi kebijakan jadwal akademik di tingkat prodi. | - Meninjau distribusi beban dan mengesahkan/menolak draf jadwal master.<br>- Menyetujui atau menolak tiket *Reschedule* dan *Direct Swap* sebelum batas H-1. |
-| **Dosen Pengampu** (`DOSEN`) | Tenaga pendidik pengampu mata kuliah teori maupun praktikum. | - Mengisi form waktu ketidaktersediaan/preferensi sebelum dikunci.<br>- Melihat kalender mengajar pribadi (16 minggu).<br>- Mengajukan *Reschedule* (Insidental/Permanen) dengan fitur rekomendasi slot.<br>- Mengajukan *Direct Swap* dan memberikan persetujuan timbal balik (*Mutual Consent*). |
-| **Mahasiswa** (`MAHASISWA`) | Mahasiswa aktif semester 1 (TPB/Rombel) maupun semester atas (Reguler/Mengulang). | - Login wajib menggunakan kredensial NIM.<br>- Melihat jadwal perkuliahan personal 16 minggu berdasarkan KRS.<br>- Menerima notifikasi *real-time* (SSE) atas perubahan jadwal kelas yang diikuti. |
+| **Admin BAAK / Operator** (`BAAK`) | Academic administration staff managing master schedule and shared rooms. | - Manage master data & GKU room *blackout* quota.<br>- Upload integrated `.xlsx` file atomically.<br>- Run deterministic solver with *Fixed Random Seed*.<br>- Adjust `UNASSIGNED` classes via *drag-and-drop*.<br>- Execute *Emergency Override (Force Approve)* on H-day. |
+| **Head of Study Program** (`KAPRODI`) | Highest authorizer of academic schedule policy at study program level. | - Review load distribution and approve/reject master schedule draft.<br>- Approve or reject *Reschedule* and *Direct Swap* tickets before H-1 cutoff. |
+| **Course Lecturer** (`DOSEN`) | Teaching staff for theory or practicum courses. | - Fill out unavailability/preference time form before locking.<br>- View personal teaching calendar (16 weeks).<br>- Submit *Reschedule* (Incidental/Permanent) with slot recommendation feature.<br>- Submit *Direct Swap* and give mutual consent. |
+| **Student** (`MAHASISWA`) | Active semester 1 (TPB/Rombel) or upper semester (Regular/Retaking) students. | - Login required using NIM credentials.<br>- View personal 16-week course schedule based on KRS.<br>- Receive *real-time* (SSE) notifications on changes to attended classes. |
+
+**Account policy:** exactly one role of the four codes above per account; role determined by server, no role selection or transfer. Access is checked per resource and data scope, not just menu. Credential recovery follows FR-SCHED-13; not all BAAK are automatically authorized to reset passwords.
 
 ---
 
-**Kebijakan akun:** tepat satu role dari empat kode di atas per akun; role ditentukan server, tidak ada pemilihan atau perpindahan role. Akses diperiksa per resource dan cakupan data, bukan hanya menu. Pemulihan kredensial mengikuti FR-SCHED-13; tidak seluruh BAAK otomatis berwenang mereset sandi.
+## 3. Domain Invariants & Absolute Mathematical Rules (*The Iron Rules*)
+
+All modules in ORBIT must comply with the following 8 business invariants without exception:
+
+1. **Discrete 5-Minute Time Grid (660-Bit Weekly Mask):**
+   * Operational days: **Monday to Friday**, **07.00 – 18.00 WIB** (11 hours = 660 minutes/day).
+   * Smallest time resolution (*tick*): **5 minutes** $\to 132\text{ ticks/day} \to \mathbf{660\text{ ticks/week}}$ (represented as 660-bit `BigInt`).
+2. **Discrete ITERA SKS Load Conversion:**
+   * **1 Theory Course SKS** = **50 minutes** ($10\text{ ticks}$).
+   * **1 Practicum/Laboratory SKS** = **170 minutes** ($34\text{ ticks}$).
+3. **Physical Room Transition Buffer (15 Minutes):**
+   * Each session allocation on a physical room automatically locks an additional **15 minutes ($3\text{ ticks}$)** immediately after the session ends on that room's bitmask. Lecturers and students are not burdened by this buffer, but the room is prohibited from being used by another class during the *buffer* period.
+4. **Absolute *Blackout* Window (Worship & Break):**
+   * **Monday – Thursday:** **12.00 – 13.00 WIB** ($12\text{ ticks}$) for Break & Dzuhur Prayer.
+   * **Friday:** **11.30 – 13.30 WIB** ($24\text{ ticks}$) for Friday Prayer & Break.
+   * Plus GKU room quota *blackout* slots set by Admin BAAK.
+5. **Automatic SKS Splitting Rule (> 3 Theory SKS):**
+   * Practicum courses are not split.
+   * Theory courses $\le 3$ SKS conducted in 1 full session.
+   * **4 Theory SKS** $\to$ Split into **2 SKS + 2 SKS** on **two different days**.
+   * **5 Theory SKS** $\to$ Split into **3 SKS + 2 SKS** on **two different days**.
+   * **Odd $N \ge 5$ Theory SKS** $\to$ Split into **largest odd SKS and the remainder even** on **two different days**.
+6. **0% Conflict Tolerance (*Hard Constraints*):**
+   * Schedule placement is declared **INVALID** if it violates any of:
+   * Physical room conflict (including 15-minute *buffer* and room seat capacity $<$ number of class participants).
+   * Same lecturer active teaching schedule conflict.
+   * **Lecturer Preference/Unavailability Violation** (applies as *Hard Constraint*).
+   * **Individual Student KRS Conflict (NIM-based)**: Both upper-semester and semester 1 (TPB) students are checked using per-NIM bitmask. No single NIM may have two classes in overlapping time.
+7. **Deterministic Reproducibility (*Fixed Random Seed*):**
+   * Solver uses **Mulberry32** *Pseudo-Random Number Generator* (PRNG) with numeric key (`randomSeed: number`). Same input dataset and *seed* are guaranteed to produce **100% bit-per-bit identical** schedule output.
+8. **Real 16-Week Academic Calendar Projection:**
+   * Master Schedule has parameter `tanggalMulaiSemester` (Week 1 Monday) and lasts for **16 academic weeks**.
+   * **Incidental** type schedule change only modifies the session *instance* on the specific selected date and week.
+   * **Permanent** type schedule change modifies the weekly pattern from the effective submission date until Week 16.
 
 ---
 
-## 3. Invarian Domain & Aturan Matematis Mutlak (*The Iron Rules*)
-
-Seluruh modul di dalam ORBIT wajib mematuhi 8 invarian bisnis berikut tanpa pengecualian:
-
-1. **Grid Waktu Diskrit 5 Menit (660-Bit Weekly Mask):**
-   * Hari operasional: **Senin s.d. Jumat**, pukul **07.00 – 18.00 WIB** (11 jam = 660 menit/hari).
-   * Resolusi waktu terkecil (*tick*): **5 menit** $\to 132\text{ tick/hari} \to \mathbf{660\text{ tick/minggu}}$ (direpresentasikan sebagai `BigInt` 660-bit).
-2. **Konversi Beban SKS Diskrit ITERA:**
-   * **1 SKS Perkuliahan Teori** = **50 menit** ($10\text{ ticks}$).
-   * **1 SKS Praktikum / Laboratorium** = **170 menit** ($34\text{ ticks}$).
-3. **Buffer Transisi Ruangan Fisik (15 Menit):**
-   * Setiap alokasi sesi pada suatu ruangan fisik otomatis mengunci tambahan waktu **15 menit ($3\text{ ticks}$)** tepat setelah sesi berakhir pada bitmask ruangan tersebut. Dosen dan mahasiswa tidak dibebani *buffer* ini, namun ruangan dilarang dipakai kelas lain selama masa *buffer*.
-4. **Jendela *Blackout* Mutlak (Ibadah & Istirahat):**
-   * **Senin – Kamis:** Pukul **12.00 – 13.00 WIB** ($12\text{ ticks}$) untuk Istirahat & Sholat Dzuhur.
-   * **Jumat:** Pukul **11.30 – 13.30 WIB** ($24\text{ ticks}$) untuk Sholat Jumat & Istirahat.
-   * Ditambah slot *Blackout* kuota ruangan GKU yang ditetapkan oleh Admin BAAK.
-5. **Aturan Pemecahan SKS Otomatis (> 3 SKS Teori):**
-   * Mata kuliah Praktikum tidak dipecah.
-   * Mata kuliah Teori $\le 3$ SKS dilaksanakan dalam 1 sesi utuh.
-   * **4 SKS Teori** $\to$ Dipecah menjadi **2 SKS + 2 SKS** pada **dua hari berbeda**.
-   * **5 SKS Teori** $\to$ Dipecah menjadi **3 SKS + 2 SKS** pada **dua hari berbeda**.
-   * **Ganjil $N \ge 5$ SKS Teori** $\to$ Dipecah menjadi **SKS ganjil terbesar dan sisanya genap** pada **dua hari berbeda**.
-6. **Toleransi Bentrok 0% (*Hard Constraints*):**
-   Penempatan jadwal dinyatakan **TIDAK VALID** apabila melanggar salah satu dari:
-   * Bentrok ruangan fisik (termasuk *buffer* 15 menit dan kapasitas kursi ruangan $<$ jumlah peserta kelas).
-   * Bentrok jadwal mengajar aktif dosen yang sama.
-   * **Pelanggaran Preferensi / Ketidaktersediaan Waktu Dosen** (berlaku sebagai *Hard Constraint*).
-   * **Bentrok KRS Individu Mahasiswa (Berbasis NIM)**: Baik mahasiswa semester atas maupun mahasiswa semester 1 (TPB) diperiksa menggunakan bitmask per NIM. Tidak boleh ada satu pun NIM yang memiliki dua kelas di waktu yang beririsan.
-7. **Reproduktifitas Deterministik (*Fixed Random Seed*):**
-   * Solver menggunakan *Pseudo-Random Number Generator* (PRNG) **Mulberry32** dengan kunci numerik (`randomSeed: number`). Input dataset dan *seed* yang sama dijamin menghasilkan output jadwal yang **100% identik bit-per-bit**.
-8. **Proyeksi Kalender 16 Minggu Perkuliahan Riil:**
-   * Jadwal Master memiliki parameter `tanggalMulaiSemester` (Senin Minggu ke-1) dan berlangsung selama **16 minggu perkuliahan**.
-   * Perubahan jadwal tipe **Insidental** hanya memodifikasi *instance* sesi pada tanggal dan minggu spesifik yang dipilih.
-   * Perubahan jadwal tipe **Permanen** memodifikasi pola mingguan mulai dari tanggal efektif pengajuan hingga Minggu ke-16.
-
----
-
-## 4. Spesifikasi Kebutuhan Fungsional (*Functional Requirements*)
+## 4. Functional Requirements Specification (*Functional Requirements*)
 
 <!-- [@req:FR-SCHED-01:MUST] [@criticality:high] -->
-### `FR-SCHED-01`: Pengelolaan Master Data, Blackout GKU, & Preferensi Dosen
-* **Aktor:** Admin BAAK, Dosen
-* **Prioritas:** Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Admin BAAK dapat mengelola data ruangan (kode ruang, kapasitas, tipe `TEORI` / `LAB`, kepemilikan `PRODI` / `GKU`), data dosen, mata kuliah, kelas, serta mengatur rentang tanggal semester aktif (16 minggu).
-  2. Admin BAAK dapat menetapkan slot *blackout* khusus pada ruangan bertipe `GKU` (menandai jam di mana ruang GKU dipakai oleh prodi lain).
-  3. Dosen dapat menandai slot waktu ketidaktersediaan/preferensi mengajar pada matriks mingguan selama status jadwal master masih `DRAFT`.
-  4. **Invarian Penguncian Form:** Begitu Admin BAAK memicu proses *Generate Jadwal* (status beralih ke `GENERATING` atau `REVIEW_KAPRODI`), seluruh form preferensi dosen otomatis terkunci mutlak (`is_locked = true` / *read-only*).
-  5. Preferensi tetap terkunci setelah generate, termasuk saat `DRAFT_REVISION`. BAAK dapat membuka kembali pengumpulan preferensi secara eksplisit sebelum publikasi; draf terdahulu menjadi tidak layak diajukan hingga diregenerasi. Jadwal `PUBLISHED` tidak dapat dibuka kembali melalui fungsi ini.
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* status jadwal adalah `DRAFT`, *When* Dosen menandai hari Senin pukul 07.00–10.00 sebagai tidak bersedia, *Then* bitmask ketidaktersediaan dosen disimpan dan akan diperlakukan sebagai *Hard Constraint* oleh solver.
-  * *Given* status jadwal berubah menjadi `GENERATING` atau `REVIEW_KAPRODI`, *When* Dosen mencoba mengubah preferensi waktu, *Then* sistem menolak perubahan dengan kode HTTP `403 Forbidden`.
-  * *Given* draf telah dihasilkan tetapi belum diterbitkan, *When* BAAK membuka pengumpulan preferensi, *Then* draf lama tidak dapat diajukan dan perubahan preferensi memerlukan generate ulang.
+### `FR-SCHED-01`: Master Data, GKU Blackout, & Lecturer Preference Management
+* **Actor:** Admin BAAK, Lecturer
+* **Priority:** High (MVP Core)
+* **Description & Business Rules:**
+  1. Admin BAAK can manage room data (room code, capacity, type `TEORI` / `LAB`, ownership `PRODI` / `GKU`), lecturer data, courses, classes, and set active semester date range (16 weeks).
+  2. Admin BAAK can set special *blackout* slots on `GKU`-type rooms (marking hours when GKU room is used by other study programs).
+  3. Lecturers can mark unavailability/preference teaching time slots on the weekly matrix while master schedule status is still `DRAFT`.
+  4. **Form Locking Invariant:** Once Admin BAAK triggers *Generate Schedule* process (status switches to `GENERATING` or `REVIEW_KAPRODI`), all lecturer preference forms are automatically absolutely locked (`is_locked = true` / *read-only*).
+  5. Preferences remain locked after generate, including during `DRAFT_REVISION`. BAAK can explicitly reopen preference collection before publication; previous drafts become ineligible for submission until regenerated. `PUBLISHED` schedules cannot be reopened through this function.
+* **Acceptance Criteria:**
+  * *Given* schedule status is `DRAFT`, *When* Lecturer marks Monday 07.00–10.00 as unavailable, *Then* lecturer unavailability bitmask is stored and will be treated as *Hard Constraint* by the solver.
+  * *Given* schedule status changes to `GENERATING` or `REVIEW_KAPRODI`, *When* Lecturer attempts to change time preference, *Then* system rejects change with HTTP `403 Forbidden` code.
+  * *Given* draft has been generated but not yet published, *When* BAAK opens preference collection, *Then* old draft cannot be submitted and preference changes require regeneration.
 
 ---
 
 <!-- [@req:FR-SCHED-02:MUST] [@criticality:high] -->
-### `FR-SCHED-02`: Impor Data Batch Atomik Terpadu (Single Multi-Sheet `.xlsx`)
-* **Aktor:** Admin BAAK
-* **Prioritas:** Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Admin BAAK mengunggah **satu berkas `.xlsx` terpadu** yang wajib memuat 4 *sheet* baku:
-     * Sheet 1 (`Ruangan`): Kode Ruang, Nama, Kapasitas, Tipe (`TEORI`/`LAB`), Kategori (`PRODI`/`GKU`).
-     * Sheet 2 (`Dosen`): NIP/NIDN, Nama Lengkap, Email, Username.
-     * Sheet 3 (`Matakuliah_Kelas`): Kode MK, Nama MK, SKS, Tipe (`TEORI`/`LAB`),Semester, Nama Kelas (misal: `RA`, `RB`), NIP Dosen Pengampu.
-     * Sheet 4 (`KRS_Mahasiswa`): NIM, Nama Mahasiswa, Semester, Kode MK, Nama Kelas, Status Mengulang (`TRUE`/`FALSE`). *(Mahasiswa semester 1 tetap didaftarkan per NIM dengan paket kelas rombel yang seragam).*
-  2. **Prinsip *Strict Atomic All-or-Nothing*:** Sistem memvalidasi struktur keempat *sheet* menggunakan skema TypeBox dan memverifikasi keutuhan relasi (*foreign keys*) di dalam memori sebelum menulis ke basis data.
-  3. Apabila ditemukan **minimal 1 baris data cacat, duplikat tidak sah, atau referensi tidak ditemukan** pada *sheet* mana pun, seluruh transaksi basis data dibatalkan total (`ROLLBACK` 100%) dan sistem mengembalikan daftar laporan kesalahan beserta nomor *sheet*, baris, dan kolom yang bermasalah.
-  4. Alur impor adalah Preview → Validate → Commit. Preview/validasi tidak menyimpan master data; commit membutuhkan konfirmasi dan validasi ulang terhadap data aktual. Hasil validasi yang usang tidak boleh digunakan untuk menimpa perubahan lain.
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* berkas `.xlsx` berisi 2.000 baris KRS valid namun baris ke-1.999 merujuk pada `Kode MK` yang tidak ada di Sheet `Matakuliah_Kelas`, *When* Admin BAAK mengunggah berkas tersebut, *Then* **0 baris** tersimpan ke MariaDB dan sistem menampilkan pesan error spesifik menunjuk ke Sheet `KRS_Mahasiswa` baris 1.999.
-  * *Given* preview valid, *When* data berubah atau berkas berbeda sebelum commit, *Then* sistem meminta validasi ulang; tidak ada commit parsial.
+### `FR-SCHED-02`: Integrated Atomic Batch Data Import (Single Multi-Sheet `.xlsx`)
+* **Actor:** Admin BAAK
+* **Priority:** High (MVP Core)
+* **Description & Business Rules:**
+  1. Admin BAAK uploads **one integrated `.xlsx` file** that must contain 4 standard *sheets*:
+     * Sheet 1 (`Ruangan`): Room Code, Name, Capacity, Type (`TEORI`/`LAB`), Category (`PRODI`/`GKU`).
+     * Sheet 2 (`Dosen`): NIP/NIDN, Full Name, Email, Username.
+     * Sheet 3 (`Matakuliah_Kelas`): Course Code, Course Name, SKS, Type (`TEORI`/`LAB`), Semester, Class Name (e.g. `RA`, `RB`), Lecturer NIP.
+     * Sheet 4 (`KRS_Mahasiswa`): NIM, Student Name, Semester, Course Code, Class Name, Retake Status (`TRUE`/`FALSE`). *(Semester 1 students are still registered per NIM with a uniform class bundle.)*
+  2. **Strict Atomic All-or-Nothing Principle:** System validates the structure of all four *sheets* using TypeBox schema and verifies relationship (*foreign key*) integrity in memory before writing to database.
+  3. If **at least 1 defective row, invalid duplicate, or missing reference** is found on any *sheet*, the entire database transaction is cancelled completely (`ROLLBACK` 100%) and the system returns an error report listing the problematic *sheet* number, row, and column.
+  4. Import flow is Preview → Validate → Commit. Preview/validation does not save master data; commit requires confirmation and re-validation against actual data. Stale validation results must not be used to overwrite other changes.
+* **Acceptance Criteria:**
+  * *Given* `.xlsx` file contains 2,000 valid KRS rows but row 1.999 refers to a `Course Code` not present in Sheet `Matakuliah_Kelas`, *When* Admin BAAK uploads the file, *Then* **0 rows** are saved to MariaDB and the system displays a specific error message pointing to Sheet `KRS_Mahasiswa` row 1.999.
+  * *Given* preview valid, *When* data changes or file differs before commit, *Then* system requires re-validation; no partial commit.
 
 ---
 
 <!-- [@req:FR-SCHED-03:MUST] [@criticality:high] -->
-### `FR-SCHED-03`: Generator Jadwal Master Otomatis Deterministik
-* **Aktor:** Admin BAAK
-* **Prioritas:** Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Admin BAAK memasukkan angka `fixedRandomSeed` (atau menggunakan *seed* yang digenerasi dan ditampilkan sistem) lalu memicu eksekusi solver.
-  2. Solver memecah mata kuliah $> 3$ SKS sesuai aturan invarian, membangun *Static Conflict Graph* berdasarkan irisan dosen dan KRS NIM mahasiswa, serta mengeksekusi algoritma *Backtracking CSP* dengan heuristik *Minimum Remaining Values* (MRV) dan *Degree Heuristic*.
-  3. Seluruh aturan *Hard Constraint* (Ruang + Buffer 15m, Dosen Aktif, Preferensi Ketidaktersediaan Dosen, KRS NIM Mahasiswa, Jendela *Blackout*, serta larangan hari yang sama untuk pecahan SKS *sibling*) wajib dipenuhi 100%.
-  4. Generate hanya tersedia ketika data master, periode semester, dan konfigurasi wajib siap. Pengguna dapat memantau status pekerjaan aktual setelah berpindah halaman; progres tidak boleh direkayasa. Hasil parsial bukan kegagalan total.
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* dataset kurikulum dan KRS yang identik serta `randomSeed = 20261018`, *When* solver dijalankan berulang kali, *Then* hasil penempatan jadwal dan daftar kelas `UNASSIGNED` yang dihasilkan 100% identik.
-  * *Given* hasil alokasi jadwal dari solver, *When* diuji menggunakan validator invarian, *Then* terdapat tepat **0 bentrok** ruang, dosen, preferensi dosen, blackout, maupun KRS mahasiswa.
-  * *Given* solver selesai dengan sesi belum teralokasi, *Then* status menjadi `UNASSIGNED_PENDING`; hasil lengkap dan valid menjadi `DRAFT_READY`.
+### `FR-SCHED-03`: Automatic Deterministic Master Schedule Generator
+* **Actor:** Admin BAAK
+* **Priority:** High (MVP Core)
+* **Description & Business Rules:**
+  1. Admin BAAK enters `fixedRandomSeed` number (or uses *seed* generated and displayed by system) then triggers solver execution.
+  2. Solver splits courses $> 3$ SKS per invariant rules, builds *Static Conflict Graph* based on lecturer and student KRS NIM intersection, and executes *Backtracking CSP* algorithm with *Minimum Remaining Values* (MRV) and *Degree Heuristic* heuristics.
+  3. All *Hard Constraint* rules (Room + 15m Buffer, Active Lecturer, Lecturer Unavailability Preference, Student KRS NIM, *Blackout* Window, plus same-day prohibition for SKS *sibling* splits) must be met 100%.
+  4. Generate is only available when master data, semester period, and required configuration are ready. User can monitor actual job status after changing pages; progress must not be fabricated. Partial result is not total failure.
+* **Acceptance Criteria:**
+  * *Given* identical curriculum and KRS datasets and `randomSeed = 20261018`, *When* solver is run repeatedly, *Then* schedule placement result and `UNASSIGNED` class list produced are 100% identical.
+  * *Given* schedule allocation result from solver, *When* tested using invariant validator, *Then* there are exactly **0 conflicts** of room, lecturer, lecturer preference, blackout, or student KRS.
+  * *Given* solver finishes with unallocated sessions, *Then* status becomes `UNASSIGNED_PENDING`; complete and valid result becomes `DRAFT_READY`.
 
 ---
 
 <!-- [@req:FR-SCHED-04:MUST] [@criticality:high] -->
-### `FR-SCHED-04`: Alokasi Parsial (`UNASSIGNED`) & Penyesuaian Semi-Otomatis
-* **Aktor:** Admin BAAK
-* **Prioritas:** Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Jika kondisi *overconstrained* terjadi (jumlah ruang/waktu tidak cukup menampung seluruh kelas tanpa melanggar *Hard Constraint* setelah mencapai batas `maxBacktracks`), sistem tidak boleh gagal/macet, melainkan menyimpan kelas yang berhasil dijadwalkan dan memasukkan sisanya ke laci **`UNASSIGNED`**.
-  2. Admin BAAK dapat menarik (*drag-and-drop*) kartu kelas dari laci `UNASSIGNED` (maupun menggeser kelas yang sudah terplot) ke dalam matriks kalender.
-  3. **Sensor Bentrok Visual Instan ($0\text{ ms}$ Client-Side):** Saat kartu sedang di-*drag*, antarmuka langsung menghitung bitmask secara lokal dan memberi warna slot kalender:
-     * **Hijau (`AVAILABLE`):** Slot aman, bebas bentrok, kapasitas ruang mencukupi.
-     * **Merah (`CLASH_DANGER`):** Slot melanggar *Hard Constraint* (disertai *tooltip* alasan spesifik: bentrok NIM mahasiswa X, dosen tidak bersedia, menabrak *buffer* 15 menit, atau ruang kurang besar).
-  4. Sistem menolak penyimpanan (*drop*) pada slot berwarna merah.
-  5. Penempatan juga dapat dilakukan tanpa drag-and-drop melalui pemilihan sesi dan slot valid. Perubahan editor ditampung sebagai draf lokal dengan undo/redo sebelum commit; server memvalidasi keseluruhan batch secara atomik dengan versi dan idempotensi.
-  6. Jadwal valid tetapi belum lengkap tetap `UNASSIGNED_PENDING`; pengajuan dan publikasi hanya boleh jika semua sesi wajib teralokasi dan seluruh hard constraint terpenuhi.
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* terdapat 3 kelas di dalam daftar `UNASSIGNED`, *When* Admin BAAK men-*drag* salah satu kelas ke slot yang bentrok dengan KRS 1 orang mahasiswa mengulang, *Then* slot menyala merah dan sistem memblokir aksi *drop* pada slot tersebut.
-  * *Given* satu penempatan batch tidak valid atau versi usang, *Then* tidak ada perubahan yang tersimpan; jika masih ada UNASSIGNED, submit/publish ditolak server.
+### `FR-SCHED-04`: Partial Allocation (`UNASSIGNED`) & Semi-Automatic Adjustment
+* **Actor:** Admin BAAK
+* **Priority:** High (MVP Core)
+* **Description & Business Rules:**
+  1. If *overconstrained* condition occurs (room/time insufficient to accommodate all classes without violating *Hard Constraint* after reaching `maxBacktracks` limit), system must not fail/hang, but saves successfully scheduled classes and puts the rest into **`UNASSIGNED`** tray.
+  2. Admin BAAK can drag (*drag-and-drop*) class card from `UNASSIGNED` tray (or move already-plotted class) into calendar matrix.
+  3. **Instant Visual Conflict Sensor ($0\text{ ms}$ Client-Side):** While card is being *dragged*, interface immediately computes bitmask locally and colors calendar slot:
+     * **Green (`AVAILABLE`):** Safe slot, conflict-free, room capacity sufficient.
+     * **Red (`CLASH_DANGER`):** Slot violates *Hard Constraint* (with specific reason *tooltip*: student NIM X conflict, lecturer unavailable, hits 15-minute *buffer*, or room too small).
+  4. System rejects saving (*drop*) on red-colored slot.
+  5. Placement can also be done without drag-and-drop via session and valid slot selection. Editor changes are held as local draft with undo/redo before commit; server validates entire batch atomically with version and idempotency.
+  6. Valid but incomplete schedule remains `UNASSIGNED_PENDING`; submission and publication are only allowed if all required sessions are allocated and all hard constraints are met.
+* **Acceptance Criteria:**
+  * *Given* there are 3 classes in the `UNASSIGNED` list, *When* Admin BAAK *drags* one class to a slot conflicting with KRS of 1 retaking student, *Then* slot turns red and system blocks *drop* action on that slot.
+  * *Given* one batch placement is invalid or version stale, *Then* no changes are saved; if UNASSIGNED remains, server rejects submit/publish.
 
 ---
 
 <!-- [@req:FR-SCHED-05:MUST] [@criticality:high] -->
-### `FR-SCHED-05`: Alur Verifikasi & Approval Jadwal Master oleh Kaprodi
-* **Aktor:** Admin BAAK, Kaprodi
-* **Prioritas:** Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Setelah draf jadwal siap, Admin BAAK mengajukan jadwal ke Kaprodi (status jadwal beralih ke `REVIEW_KAPRODI`).
-  2. Kaprodi meninjau matriks jadwal master, statistik keterisian ruang, dan beban mengajar dosen.
-  3. Kaprodi dapat memilih:
-     * **Setujui (`APPROVE`):** Status jadwal beralih ke `PUBLISHED`, proyeksi kalender 16 minggu dibentuk, dan notifikasi SSE dikirimkan ke seluruh dosen dan mahasiswa.
-     * **Tolak / Revisi (`REJECT`):** Kaprodi wajib mengisi catatan revisi, status jadwal kembali ke `DRAFT_REVISION`, dan notifikasi dikirim ke Admin BAAK.
-  4. Server memvalidasi ulang kelengkapan, hard constraint, status dan versi saat submit maupun approve. Kaprodi tidak mengedit isi draf secara sepihak. Review menyertakan distribusi sesi per hari, keterisian ruang dan beban dosen; keputusan dicatat beserta pelaku, waktu dan catatan (wajib untuk revisi, opsional untuk approval).
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* jadwal berstatus `REVIEW_KAPRODI`, *When* Kaprodi menekan tombol Setujui, *Then* jadwal berubah menjadi `PUBLISHED` dengan *Optimistic Locking* (`version + 1`) dan dapat dilihat oleh mahasiswa.
-  * *Given* terdapat sesi belum teralokasi atau constraint dilanggar, *When* submit/approve diminta, *Then* transisi ditolak tanpa publikasi.
+### `FR-SCHED-05`: Master Schedule Verification & Approval Flow by Kaprodi
+* **Actor:** Admin BAAK, Kaprodi
+* **Priority:** High (MVP Core)
+* **Description & Business Rules:**
+  1. After schedule draft is ready, Admin BAAK submits schedule to Kaprodi (schedule status switches to `REVIEW_KAPRODI`).
+  2. Kaprodi reviews master schedule matrix, room occupancy statistics, and lecturer teaching load.
+  3. Kaprodi can choose:
+     * **Approve (`APPROVE`):** Schedule status switches to `PUBLISHED`, 16-week calendar projection is formed, and SSE notification is sent to all lecturers and students.
+     * **Reject / Revision (`REJECT`):** Kaprodi must fill revision note, schedule status returns to `DRAFT_REVISION`, and notification is sent to Admin BAAK.
+  4. Server re-validates completeness, hard constraint, status and version on both submit and approve. Kaprodi does not edit draft content unilaterally. Review includes session distribution per day, room occupancy and lecturer load; decision is recorded with actor, time and note (required for revision, optional for approval).
+* **Acceptance Criteria:**
+  * *Given* schedule status is `REVIEW_KAPRODI`, *When* Kaprodi presses Approve button, *Then* schedule changes to `PUBLISHED` with *Optimistic Locking* (`version + 1`) and can be viewed by students.
+  * *Given* there are unallocated sessions or constraint violation, *When* submit/approve is requested, *Then* transition is rejected without publication.
 
 ---
 
 <!-- [@req:FR-SCHED-06:MUST] [@criticality:high] -->
-### `FR-SCHED-06`: Proyeksi Kalender 16 Minggu, Notifikasi SSE, & Ekspor Jadwal Resmi
-* **Aktor:** Mahasiswa, Dosen, Kaprodi, Admin BAAK
-* **Prioritas:** Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Seluruh pengguna yang telah login dapat melihat jadwal perkuliahan dalam tampilan matriks waktu (*time-grid*) yang dapat dinavigasi per minggu (**Minggu ke-1 s.d. Minggu ke-16**).
-  2. Mahasiswa hanya melihat jadwal kelas yang dikontrak pada KRS-nya; Dosen melihat jadwal mengajar pribadinya; Admin BAAK & Kaprodi dapat memfilter per ruangan, dosen, semester, atau kelas.
-  3. **Real-Time SSE Stream:** Ketika terjadi pengesahan jadwal baru, persetujuan *reschedule*, atau *direct swap*, server mengirimkan event melalui *Server-Sent Events* (`/api/events/stream`) sehingga kalender di layar pengguna langsung diperbarui tanpa memuat ulang halaman (*page refresh*).
-  4. Pengguna dapat mengekspor jadwal resmi ke dalam format **PDF** (identitas ORBIT pada MVP; kop surat dan identitas ITERA pada enterprise sesuai NFR-10) dan **Excel (`.xlsx`)**.
-  5. Notifikasi relevan disimpan di database dan didistribusikan lewat SSE; status dibaca independen dari kebutuhan tindakan. Pengguna hanya melihat notifikasi dan riwayat yang diotorisasi. Riwayat perubahan menyimpan before/after dan waktu publikasi.
-  6. Ekspor PDF/Excel mendukung minggu terpilih atau seluruh semester aktif. Mahasiswa/Dosen hanya jadwal personal; BAAK/Kaprodi jadwal resmi dengan filter administratif yang tersedia. Ekspor resmi berasal dari snapshot `PUBLISHED` konsisten, termasuk perubahan sah, bukan draf lokal.
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* Mahasiswa sedang membuka halaman kalender Minggu ke-4, *When* Kaprodi menyetujui tiket *reschedule* untuk salah satu kelas mahasiswa tersebut di Minggu ke-4, *Then* kartu jadwal pada layar mahasiswa berpindah ke slot baru secara *real-time* dalam $\le 1$ detik disertai *toast notification*.
-  * *Given* koneksi SSE terputus, *When* pengguna kembali online, *Then* notifikasi yang relevan tetap tersedia dan kalender disinkronkan; ekspor tidak mencampur dua versi data.
+### `FR-SCHED-06`: 16-Week Calendar Projection, SSE Notification, & Official Schedule Export
+* **Actor:** Student, Lecturer, Kaprodi, Admin BAAK
+* **Priority:** High (MVP Core)
+* **Description & Business Rules:**
+  1. All logged-in users can view course schedule in time matrix (*time-grid*) view navigable per week (**Week 1 to Week 16**).
+  2. Students only see classes contracted on their KRS; Lecturers see their personal teaching schedule; Admin BAAK & Kaprodi can filter per room, lecturer, semester, or class.
+  3. **Real-Time SSE Stream:** When new schedule confirmation, *reschedule* approval, or *direct swap* occurs, server sends event via *Server-Sent Events* (`/api/events/stream`) so user screen calendar is updated immediately without page reload (*page refresh*).
+  4. Users can export official schedule to **PDF** format (ORBIT identity on MVP; letterhead and ITERA identity on enterprise per NFR-10) and **Excel (`.xlsx`)**.
+  5. Relevant notifications are stored in database and distributed via SSE; status is read independently of action need. Users only see notifications and history they are authorized for. Change history stores before/after and publication time.
+  6. PDF/Excel export supports selected week or entire active semester. Student/Lecturer only personal schedule; BAAK/Kaprodi official schedule with available administrative filter. Official export comes from consistent `PUBLISHED` snapshot, including valid changes, not local draft.
+* **Acceptance Criteria:**
+  * *Given* Student is opening Week 4 calendar page, *When* Kaprodi approves *reschedule* ticket for one of student's classes in Week 4, *Then* schedule card on student screen moves to new slot *real-time* within $\le 1$ second with *toast notification*.
+  * *Given* SSE connection is disconnected, *When* user comes back online, *Then* relevant notifications remain available and calendar is synchronized; export does not mix two data versions.
 
 ---
 
 <!-- [@req:FR-SCHED-07:MUST] [@criticality:high] -->
-### `FR-SCHED-07`: Reschedule Perkuliahan Dinamis + Rekomendasi Slot & Soft Lock
-* **Aktor:** Dosen, Kaprodi
-* **Prioritas:** Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Pada jadwal berstatus `PUBLISHED`, Dosen dapat memilih salah satu sesi mengajarnya untuk diajukan perubahan jadwal dengan memilih tipe:
-     * **Insidental (`INCIDENTAL`):** Hanya mengubah 1 pertemuan pada minggu/tanggal spesifik.
-     * **Permanen (`PERMANENT`):** Mengubah jadwal sesi tersebut mulai dari minggu terpilih hingga Minggu ke-16.
-  2. **Validasi Batas Pengajuan H-1:** Pengajuan wajib dilakukan minimal H-1 sebelum tanggal pelaksanaan sesi asli maupun sesi target (sebelum pukul 00.00 WIB hari pelaksanaan).
-  3. **Mesin Rekomendasi Slot Kosong ($\le 2.0$ detik):** Sistem melakukan operasi bitwise OR terhadap jadwal seluruh mahasiswa (NIM) di kelas tersebut, jadwal dosen pengampu, jendela *blackout*, dan jadwal ruangan pada minggu terkait untuk menyajikan daftar slot waktu & ruangan kosong yang 100% bebas bentrok.
-  4. **Mekanisme `SOFT_LOCK`:** Saat dosen mengirimkan pengajuan pada slot rekomendasi terpilih, sistem memasang status `SOFT_LOCK` pada slot & ruangan target agar tidak dapat dipilih oleh pengajuan dosen lain selama tiket masih berstatus `WAITING_KAPRODI_APPROVAL`.
-  5. Tiket diteruskan ke dasbor Kaprodi untuk disetujui atau ditolak.
-  6. Pemilihan rekomendasi tidak mengunci slot; submit memvalidasi ulang dan mengambil lock atomik. Lock tidak memiliki TTL 15 menit: bertahan sampai keputusan, cancel atau SLA; jadwal asal tetap berlaku selama waiting. Perubahan permanen memeriksa dan melindungi seluruh minggu terdampak.
-  7. Pengaju dapat membatalkan tiket sendiri selama waiting (`CANCELLED_BY_REQUESTER`). Penolakan Kaprodi membutuhkan alasan; review menampilkan before/after, cakupan, jumlah peserta terdampak, deadline dan hasil validasi.
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* Dosen mengajukan *Reschedule Insidental* untuk pertemuan Minggu ke-5, *When* sistem memindai slot kosong, *Then* dalam waktu $\le 2.0$ detik sistem hanya menampilkan slot dan ruangan yang bebas dari bentrok KRS seluruh mahasiswa kelas tersebut, *buffer* 15 menit terpenuhi, dan di luar jam *blackout*.
-  * *Given* Slot X di Ruang GK1-101 telah diajukan oleh Dosen A (berstatus `SOFT_LOCK`), *When* Dosen B mencari rekomendasi slot di waktu yang sama, *Then* Ruang GK1-101 pada Slot X tidak muncul sebagai tersedia.
-  * *Given* pengaju membatalkan tiket waiting, *Then* lock dilepas atomik, jadwal lama tetap berlaku, audit dan notifikasi tercatat.
+### `FR-SCHED-07`: Dynamic Course Reschedule + Slot Recommendation & Soft Lock
+* **Actor:** Lecturer, Kaprodi
+* **Priority:** High (MVP Core)
+* **Description & Business Rules:**
+  1. On schedule with `PUBLISHED` status, Lecturer can select one of their teaching sessions to propose schedule change by choosing type:
+     * **Incidental (`INCIDENTAL`):** Only changes 1 meeting on specific week/date.
+     * **Permanent (`PERMANENT`):** Changes that session schedule from selected week until Week 16.
+  2. **H-1 Submission Limit Validation:** Submission must be made at least H-1 before original session date or target session date (before 00.00 WIB on execution day).
+  3. **Empty Slot Recommendation Engine ($\le 2.0$ seconds):** System performs bitwise OR operation on entire student (NIM) schedule of that class, lecturer schedule, *blackout* window, and room schedule for related week to present list of empty time slots & rooms that are 100% conflict-free.
+  4. **`SOFT_LOCK` Mechanism:** When lecturer submits proposal on selected recommended slot, system places `SOFT_LOCK` status on target slot & room so it cannot be selected by other lecturer proposals while ticket is still `WAITING_KAPRODI_APPROVAL` status.
+  5. Ticket is forwarded to Kaprodi dashboard to be approved or rejected.
+  6. Recommendation selection does not lock slot; submit re-validates and takes lock atomically. Lock has no 15-minute TTL: lasts until decision, cancel or SLA; original schedule remains valid during waiting. Permanent change checks and protects all affected weeks.
+  7. Requester can cancel their own ticket during waiting (`CANCELLED_BY_REQUESTER`). Kaprodi rejection requires reason; review displays before/after, scope, number of affected participants, deadline and validation result.
+* **Acceptance Criteria:**
+  * *Given* Lecturer submits *Incidental Reschedule* for Week 5 meeting, *When* system scans empty slots, *Then* within $\le 2.0$ seconds system only shows slots and rooms free from conflict of KRS of all class students, 15-minute *buffer* met, and outside *blackout* hours.
+  * *Given* Slot X at Room GK1-101 has been proposed by Lecturer A (status `SOFT_LOCK`), *When* Lecturer B searches for recommended slot at the same time, *Then* Room GK1-101 at Slot X does not appear as available.
+  * *Given* requester cancels waiting ticket, *Then* lock is released atomically, old schedule remains valid, audit and notification are recorded.
 
 ---
 
 <!-- [@req:FR-SCHED-08:MUST] [@criticality:high] -->
-### `FR-SCHED-08`: Pertukaran Jadwal Langsung (*Direct Swap*) dengan *Mutual Consent*
-* **Aktor:** Dosen Pengaju (Dosen A), Dosen Mitra (Dosen B), Kaprodi
-* **Prioritas:** Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Dosen A dapat mengajukan pertukaran jadwal dan ruangan dengan sesi milik Dosen B dengan syarat mutlak:
-     * **Durasi / Bobot SKS Sesi Wajib Identik:** Sesi yang dipertukarkan harus memiliki durasi waktu yang sama persis (misal: sesi 2 SKS Teori [100 menit] hanya dapat ditukar dengan sesi 2 SKS Teori [100 menit]).
-     * **Tipe Pertukaran:** Dapat dipilih **Insidental** (1 pertemuan pada minggu spesifik) atau **Permanen** (sisa semester).
-     * **Validasi Silang KRS & Kapasitas 0% Bentrok:** Sistem memvalidasi bahwa:
-       * Seluruh mahasiswa Kelas A tidak mengalami bentrok KRS jika dipindahkan ke slot waktu Dosen B, dan kapasitas Ruang B $\ge$ jumlah mahasiswa Kelas A.
-       * Seluruh mahasiswa Kelas B tidak mengalami bentrok KRS jika dipindahkan ke slot waktu Dosen A, dan kapasitas Ruang A $\ge$ jumlah mahasiswa Kelas B.
-       * Dosen A dan Dosen B sama-sama tidak bentrok di slot tujuan dan tidak melanggar preferensi *Hard Constraint*.
-  2. **Protokol Persetujuan Timbal Balik (*Mutual Consent*):**
-     * Saat diajukan Dosen A, tiket berstatus `WAITING_PEER_CONSENT` dan kedua slot dipasang `SOFT_LOCK`.
-     * Dosen B menerima notifikasi dan dapat memilih **Setuju** atau **Tolak**.
-     * Jika Dosen B **Menolak**, tiket menjadi `REJECTED_BY_PEER` dan `SOFT_LOCK` dilepas.
-     * Jika Dosen B **Menyetujui**, status tiket beralih menjadi `WAITING_KAPRODI_APPROVAL` dan baru masuk ke antrean verifikasi Kaprodi.
-  3. Kandidat swap hanya memuat sesi valid; cakupan permanen diperiksa pada seluruh minggu terdampak. Kedua slot dan seluruh instance terkait dilindungi sepanjang waiting, tanpa TTL 15 menit. Pengaju dapat cancel sebelum approval; seluruh keputusan dan pelepasan lock mengikuti §5.2. Penolakan Kaprodi wajib disertai alasan; kewajiban alasan penolakan mitra masih perlu keputusan (lihat §10).
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* Dosen A (sesi 2 SKS) mencoba mengajukan *Direct Swap* dengan sesi Dosen B (3 SKS), *Then* sistem langsung menolak pengajuan karena durasi sesi tidak identik.
-  * *Given* Dosen A mengajukan *Direct Swap* yang valid ke Dosen B, *When* Dosen B belum menyetujui tiket tersebut, *Then* tiket tersebut **tidak muncul** di daftar persetujuan Kaprodi.
-  * *Given* satu minggu dalam swap permanen tidak valid, *Then* kandidat ditolak; cancel/reject/expire tidak mengubah jadwal aktif.
+### `FR-SCHED-08`: Direct Schedule Swap (*Direct Swap*) with *Mutual Consent*
+* **Actor:** Requesting Lecturer (Lecturer A), Partner Lecturer (Lecturer B), Kaprodi
+* **Priority:** High (MVP Core)
+* **Description & Business Rules:**
+  1. Lecturer A can propose schedule and room swap with session owned by Lecturer B with absolute condition:
+     * **Session Duration/SKS Weight Must Be Identical:** Swapped session must have exactly the same time duration (e.g. 2 SKS Theory session [100 minutes] can only be swapped with 2 SKS Theory session [100 minutes]).
+     * **Swap Type:** Can choose **Incidental** (1 meeting on specific week) or **Permanent** (remainder of semester).
+     * **KRS & Capacity 0% Conflict Cross-Validation:** System validates that:
+        * All Class A students do not experience KRS conflict if moved to Lecturer B's time slot, and Room B capacity $\ge$ number of Class A students.
+        * All Class B students do not experience KRS conflict if moved to Lecturer A's time slot, and Room A capacity $\ge$ number of Class B students.
+        * Lecturer A and Lecturer B both do not conflict at target slot and do not violate *Hard Constraint* preference.
+  2. **Mutual Consent Protocol:**
+     * When proposed by Lecturer A, ticket status is `WAITING_PEER_CONSENT` and both slots are `SOFT_LOCK`ed.
+     * Lecturer B receives notification and can choose **Approve** or **Reject**.
+     * If Lecturer B **Rejects**, ticket becomes `REJECTED_BY_PEER` and `SOFT_LOCK` is released.
+     * If Lecturer B **Approves**, ticket status switches to `WAITING_KAPRODI_APPROVAL` and only then enters Kaprodi verification queue.
+  3. Swap candidates only contain valid sessions; permanent scope is checked on all affected weeks. Both slots and all related instances are protected throughout waiting, without 15-minute TTL. Requester can cancel before approval; all decisions and lock releases follow §5.2. Kaprodi rejection must include reason; partner rejection reason requirement still needs decision (see §10).
+* **Acceptance Criteria:**
+  * *Given* Lecturer A (2 SKS session) attempts to submit *Direct Swap* with Lecturer B session (3 SKS), *Then* system immediately rejects proposal because session duration is not identical.
+  * *Given* Lecturer A submits valid *Direct Swap* to Lecturer B, *When* Lecturer B has not approved the ticket, *Then* ticket **does not appear** in Kaprodi approval list.
+  * *Given* one week in permanent swap is invalid, *Then* candidate is rejected; cancel/reject/expire does not change active schedule.
 
 ---
 
 <!-- [@req:FR-SCHED-09:MUST] [@criticality:high] -->
-### `FR-SCHED-09`: Manajemen Kedaluwarsa Otomatis & SLA Timeout H-1 (`AUTO_EXPIRED`)
-* **Aktor:** Background Worker (System Cron)
-* **Prioritas:** Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Pekerja latar belakang (*Background Cron Worker*) berjalan setiap menit untuk memeriksa seluruh tiket *Reschedule* dan *Direct Swap* yang masih menggantung (`WAITING_PEER_CONSENT` atau `WAITING_KAPRODI_APPROVAL`).
-  2. Apabila waktu server telah mencapai atau melewati **pukul 00.00 WIB pada hari pelaksanaan sesi kuliah terkait (H-0)**—baik tanggal sesi awal maupun tanggal sesi tujuan mana yang lebih dulu tiba—dan tiket belum berstatus `APPROVED`:
-     * Sistem secara atomik mengubah status tiket menjadi **`AUTO_EXPIRED`**.
-     * Seluruh `SOFT_LOCK` pada slot terkait segera dilepaskan.
-     * Sistem mengirimkan notifikasi SSE kepada dosen pengaju (dan dosen mitra) bahwa permohonan telah kedaluwarsa otomatis karena melewati batas SLA H-1.
-  3. Cutoff dihitung dari tanggal paling awal sesi asli atau tujuan (termasuk kedua sesi swap). Server menolak approval normal pada atau setelah cutoff meskipun cron belum berjalan. Transisi status, pelepasan lock, audit dan persistensi notifikasi harus konsisten.
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* sebuah tiket *Reschedule* untuk hari Rabu tanggal 21 Oktober 2026 masih berstatus `WAITING_KAPRODI_APPROVAL` pada Selasa malam pukul 23.59 WIB, *When* jam server mencapai pukul 00.00.00 WIB tanggal 21 Oktober 2026, *Then* persetujuan normal langsung ditolak; worker pada siklus berikutnya mengubah status menjadi `AUTO_EXPIRED` dan melepas lock atomik.
-  * *Given* approval dan expiry bersaing, *Then* hanya satu transisi sah yang berhasil; tidak ada publikasi setelah cutoff melalui approval normal.
+### `FR-SCHED-09`: Automatic Expiry Management & H-1 SLA Timeout (`AUTO_EXPIRED`)
+* **Actor:** Background Worker (System Cron)
+* **Priority:** High (MVP Core)
+* **Description & Business Rules:**
+  1. Background worker (*Background Cron Worker*) runs every minute to check all hanging *Reschedule* and *Direct Swap* tickets (`WAITING_PEER_CONSENT` or `WAITING_KAPRODI_APPROVAL`).
+  2. If server time has reached or exceeded **00.00 WIB on the day of the related class session execution (H-0)**—whether the original session date or target session date, whichever arrives first—and ticket is not yet `APPROVED` status:
+     * System atomically changes ticket status to **`AUTO_EXPIRED`**.
+     * All `SOFT_LOCK` on related slots are immediately released.
+     * System sends SSE notification to requesting lecturer (and partner lecturer) that request has automatically expired because it exceeded H-1 SLA limit.
+  3. Cutoff is calculated from earliest original or target session date (including both swap sessions). Server rejects normal approval on or after cutoff even if cron hasn't run. Status transition, lock release, audit and notification persistence must be consistent.
+* **Acceptance Criteria:**
+  * *Given* a *Reschedule* ticket for Wednesday October 21, 2026 is still `WAITING_KAPRODI_APPROVAL` status on Tuesday night at 23.59 WIB, *When* server time reaches 00.00.00 WIB on October 21, 2026, *Then* normal approval is immediately rejected; worker on next cycle changes status to `AUTO_EXPIRED` and releases lock atomically.
+  * *Given* approval and expiry compete, *Then* only one valid transition succeeds; no publication after cutoff via normal approval.
 
 ---
 
 <!-- [@req:FR-SCHED-10:MUST] [@criticality:high] -->
-### `FR-SCHED-10`: Eksekusi *Administrative Emergency Override (Force Approve)*
-* **Aktor:** Admin BAAK
-* **Prioritas:** Menengah-Tinggi (MVP Core)
-* **Deskripsi & Aturan Bisnis:**
-  1. Dalam kondisi kahar/darurat pada hari pelaksanaan (H-0)—misalnya listrik laboratorium padam mendadak atau dosen mengalami darurat medis sehingga tiket terlanjur `AUTO_EXPIRED` atau perubahan harus dilakukan pada hari-H—Admin BAAK memiliki wewenang mengeksekusi **Emergency Override (*Force Approve*)**.
-  2. Admin BAAK dapat mengaktifkan kembali tiket `AUTO_EXPIRED` atau memindahkan sesi kuliah pada hari-H dengan syarat:
-     * **Wajib Mengisi Alasan Justifikasi Darurat (*Mandatory Audit Reason*):** Minimal 15 karakter.
-     * **Tetap Melewati Validator Hard Constraint Real-Time:** Sistem tetap menjalankan pengecekan bitmask untuk memastikan perpindahan darurat tersebut **tidak menabrak** ruangan yang sedang dipakai maupun jadwal KRS mahasiswa. Jika bentrok, *override* tetap ditolak.
-  3. Transaksi disimpan ke tabel `audit_logs` permanen dengan penanda `EMERGENCY_OVERRIDE` dan langsung menyiarkan notifikasi darurat via SSE ke dosen dan mahasiswa terkait.
-  4. Override tidak mengecualikan satu pun hard constraint §3. Tinjauan menampilkan perubahan, dampak, dan konfirmasi eksplisit; audit menyimpan before/after, pelaku, waktu serta alasan.
-* **Kriteria Penerimaan (*Acceptance Criteria*):**
-  * *Given* sebuah tiket berstatus `AUTO_EXPIRED` pada hari-H, *When* Admin BAAK mengeksekusi *Force Approve* dengan mengisi alasan darurat dan slot target masih bebas bentrok, *Then* status tiket menjadi `OVERRIDE_APPROVED`, jadwal diperbarui, audit log tercatat, dan notifikasi SSE terkirim.
-  * *Given* alasan kurang dari 15 karakter atau salah satu hard constraint gagal, *Then* override ditolak tanpa mutasi jadwal.
+### `FR-SCHED-10`: *Administrative Emergency Override (Force Approve)* Execution
+* **Actor:** Admin BAAK
+* **Priority:** Medium-High (MVP Core)
+* **Description & Business Rules:**
+  1. In harsh/emergency condition on execution day (H-0)—e.g. sudden laboratory power outage or lecturer medical emergency so ticket is already `AUTO_EXPIRED` or change must be made on H-day—Admin BAAK has authority to execute **Emergency Override (*Force Approve*)**.
+  2. Admin BAAK can reactivate `AUTO_EXPIRED` ticket or move class session on H-day with condition:
+     * **Mandatory Emergency Justification Reason (*Mandatory Audit Reason*):** Minimum 15 characters.
+     * **Still Passes Real-Time Hard Constraint Validator:** System still runs bitmask check to ensure emergency move **does not collide** with room in use or student KRS schedule. If conflict, *override* is still rejected.
+  3. Transaction is saved to permanent `audit_logs` table with `EMERGENCY_OVERRIDE` mark and immediately broadcasts emergency notification via SSE to related lecturers and students.
+  4. Override does not exclude any hard constraint §3. Review displays change, impact, and explicit confirmation; audit stores before/after, actor, time and reason.
+* **Acceptance Criteria:**
+  * *Given* a ticket with `AUTO_EXPIRED` status on H-day, *When* Admin BAAK executes *Force Approve* by filling emergency reason and target slot is still conflict-free, *Then* ticket status becomes `OVERRIDE_APPROVED`, schedule is updated, audit log is recorded, and SSE notification is sent.
+  * *Given* reason less than 15 characters or one hard constraint fails, *Then* override is rejected without schedule mutation.
 
 ---
 
 <!-- [@req:FR-SCHED-11:MUST] [@criticality:medium] -->
-### `FR-SCHED-11`: Notification Center & Riwayat Terotorisasi
-* **Aktor:** seluruh role.
-* Notifikasi persisten, status read/unread, filter perlu tindakan, deep link yang diperiksa izinnya. Kebutuhan tindakan mengikuti status objek aktual; membaca bukan menyetujui.
-* Mahasiswa/Dosen melihat perubahan jadwal yang relevan; Kaprodi melihat riwayat keputusan; BAAK melihat audit perubahan sesuai izin. Audit menyimpan pelaku, aksi, waktu, before/after, alasan bila relevan dan bersifat read-only.
-* **Acceptance:** notifikasi yang terjadi saat pengguna offline tersedia setelah login; membaca tiket tidak mengubah keputusan; pengguna tidak dapat membaca objek di luar izin.
+### `FR-SCHED-11`: Notification Center & Authorized History
+* **Actor:** all roles.
+* Persistent notifications, read/unread status, action-needed filter, permission-checked deep link. Action need follows actual object status; reading is not approving.
+* Student/Lecturer see relevant schedule changes; Kaprodi sees decision history; BAAK sees change audit per permission. Audit stores actor, action, time, before/after, reason if relevant and is read-only.
+* **Acceptance:** notifications that occur while user is offline are available after login; reading ticket does not change decision; user cannot read objects outside permission.
 
 ---
 
 <!-- [@req:FR-SCHED-12:MUST] [@criticality:medium] -->
-### `FR-SCHED-12`: Preferensi Pengalaman Pengguna
-* **Aktor:** seluruh role.
-* Mode kalender, density, intensitas motion dan ambience disimpan per akun di database dan tersedia lintas sesi/perangkat. Dark mode only; reduced-motion perangkat mengalahkan preferensi akun. Default perangkat digunakan bila preferensi belum disimpan.
-* **Acceptance:** login perangkat lain memulihkan preferensi akun; reduced-motion tetap dihormati; akun tidak dapat mengakses preferensi akun lain.
+### `FR-SCHED-12`: User Experience Preference
+* **Actor:** all roles.
+* Calendar mode, density, motion intensity and ambience are stored per account in database and available across sessions/devices. Dark mode only; device reduced-motion overrides account preference. Device default is used if preference is not saved.
+* **Acceptance:** login on another device restores account preference; reduced-motion is still respected; account cannot access other account's preference.
 
 ---
 
 <!-- [@req:FR-SCHED-13:MUST] [@criticality:high] -->
-### `FR-SCHED-13`: Keamanan Akun & Administrative Recovery
-* **Aktor:** seluruh pengguna; petugas administratif yang secara khusus berwenang (penetapan kewenangan masih terbuka, lihat §10).
-* Login mendeteksi tepat satu role. Pengguna dapat mengganti sandi setelah verifikasi kredensial, logout, dan membaca prosedur pemulihan. Reset administratif hanya setelah verifikasi identitas, tanpa akses ke sandi lama; audit dan cabut seluruh sesi lama termasuk akses yang belum kedaluwarsa. Tidak ada self-service email atau SSO pada MVP.
-* **Acceptance:** reset oleh pihak tidak berwenang ditolak; setelah reset sesi lama tidak dapat melakukan request terotorisasi atau menerima SSE privat.
+### `FR-SCHED-13`: Account Security & Administrative Recovery
+* **Actor:** all users; administrative staff specifically authorized (authority assignment still open, see §10).
+* Login detects exactly one role. User can change password after credential verification, logout, and read recovery procedure. Administrative reset only after identity verification, without access to old password; audit and revoke all old sessions including unexpired access. No self-service email or SSO on MVP.
+* **Acceptance:** reset by unauthorized party is rejected; after reset old sessions cannot make authorized requests or receive private SSE.
 
 ---
 
+## 5. Status Cycle (*State Machines*)
 
-## 5. Siklus Status (*State Machines*)
-
-### 5.1 Siklus Status Jadwal Master (`master_schedules.status`)
+### 5.1 Master Schedule Status Cycle (`master_schedules.status`)
 ```mermaid
 flowchart TD
   D[DRAFT] --> G[GENERATING]
-  G -->|Parsial| U[UNASSIGNED_PENDING]
-  G -->|Lengkap dan valid| R[DRAFT_READY]
-  U -->|Semua sesi teralokasi dan valid| R
+  G -->|Partial| U[UNASSIGNED_PENDING]
+  G -->|Complete and valid| R[DRAFT_READY]
+  U -->|All sessions allocated and valid| R
   R -->|Submit| K[REVIEW_KAPRODI]
-  K -->|Reject dengan catatan| V[DRAFT_REVISION]
-  V -->|Revisi valid dan lengkap| R
-  K -->|Approve setelah validasi ulang| P[PUBLISHED]
+  K -->|Reject with note| V[DRAFT_REVISION]
+  V -->|Valid and complete revision| R
+  K -->|Approve after re-validation| P[PUBLISHED]
 ```
 
-DRAFT_REVISION dapat kembali ke UNASSIGNED_PENDING jika revisi menyisakan sesi. Reopen eksplisit oleh BAAK sebelum publikasi mengembalikan proses ke DRAFT, menginvalidasi draf sebelumnya; mekanisme penyimpanan/retensi revisi ditentukan TDD. Saat GENERATING atau REVIEW_KAPRODI, reopen tidak boleh mengubah pekerjaan/review aktif secara diam-diam; perlu prosedur transisi aman sebelum diizinkan. PUBLISHED tetap terkunci.
+DRAFT_REVISION can return to UNASSIGNED_PENDING if revision leaves sessions. Explicit reopen by BAAK before publication returns process to DRAFT, invalidating previous draft; revision storage/retention mechanism is determined by TDD. During GENERATING or REVIEW_KAPRODI, reopen must not silently change active job/review; safe transition procedure is needed before being allowed. PUBLISHED remains locked.
 
-### 5.2 Siklus Status Tiket Reschedule & Direct Swap (`tickets.status`)
+### 5.2 Reschedule & Direct Swap Ticket Status Cycle (`tickets.status`)
 ```mermaid
 flowchart TD
   RS[Reschedule submit] --> K[WAITING_KAPRODI_APPROVAL]
@@ -335,102 +332,102 @@ flowchart TD
   E -->|BAAK override valid| O[OVERRIDE_APPROVED]
 ```
 
-Semua transisi waiting memerlukan otorisasi, versi aktual dan pemeriksaan cutoff. Approval/override memvalidasi ulang seluruh hard constraint. Release lock atomik pada terminal; approval mengubah jadwal, reject/cancel/expiry tidak. Override H-0 juga dapat dimulai dari sesi aktif tanpa tiket expired sesuai FR-SCHED-10. Tidak ada TTL 15 menit pada tiket waiting.
+All waiting transitions require authorization, current version and cutoff check. Approval/override re-validates all hard constraints. Lock is released atomically on terminal; approval changes schedule, reject/cancel/expiry does not. H-0 override can also be started from active session without expired ticket per FR-SCHED-10. No 15-minute TTL on waiting tickets.
 
 ---
 
-## 6. Spesifikasi Kebutuhan Non-Fungsional (*Non-Functional Requirements*)
+## 6. Non-Functional Requirements Specification (*Non-Functional Requirements*)
 
-| ID | Parameter | Spesifikasi Target & Metrik Pengujian (Testable Metric) |
+| ID | Parameter | Target Specification & Test Metric (Testable Metric) |
 | :--- | :--- | :--- |
-| **NFR-01** | **Availability** | Ketersediaan sistem minimum **99.5%** selama masa aktif semester perkuliahan. |
-| **NFR-02** | **Reliability & Zero-Clash** | Toleransi pelanggaran *Hard Constraint* (bentrok ruang, buffer 15m, dosen aktif, preferensi dosen, KRS NIM mahasiswa, jendela blackout, SKS sibling) adalah **TEPAT 0% (Nol)**. Transaksi impor dan mutasi wajib bersifat **ACID Atomik**. |
-| **NFR-03** | **Ergonomy & Visual UI** | Antarmuka kalender matriks (*time-grid*) menggunakan **SolidJS (Zero Virtual DOM)** dan **Panda CSS** dengan sensor warna visual instan ($0\text{ ms}$ latensi jaringan saat *drag-and-drop*) serta *tap target* minimum **44 × 44 CSS px** pada kontrol, bukan setiap tick. Mobile first, akses keyboard, alternatif drag-and-drop, WCAG AA, status tidak hanya bergantung warna; detail FDD-26. |
-| **NFR-04** | **Portability** | Berbasis standar web modern (HTML5/CSS Layers/ES2024) yang responsif mobile first pada ponsel, tablet, laptop dan desktop lintas OS. |
-| **NFR-05** | **Memory Budget** | Konsumsi *heap memory* runtime Bun selama komputasi solver berjalan dibatasi maksimal **$\le 512\text{ MB}$** dengan **0 memory leak**. |
-| **NFR-06** | **Response Time** | - Eksekusi solver otomatis jadwal master selesai dalam **$\le 60\text{ detik}$** untuk beban $\le 300$ kelas.<br>- Pencarian rekomendasi slot kosong *reschedule* selesai dalam **$\le 2.0\text{ detik}$**.<br>- Kueri jadwal personal mahasiswa selesai dalam **$\le 150\text{ ms}$ (p95)** di bawah beban $\le 500$ pengguna konkuren. |
-| **NFR-07** | **Safety** | *Not Applicable (N/A)* — Sistem informasi murni tanpa kendali instrumen perangkat keras berbahaya. |
-| **NFR-08** | **Security, Concurrency & Audit** | - Kata sandi di-*hash* dengan **Native Bun Argon2id**.<br>- Autentikasi **Dual JWT** + otorisasi **Elysia RBAC Macro**.<br>- Proteksi *race condition* menggunakan **Optimistic Locking (`version`)** dan **Idempotency-Key (SHA-256, 24h TTL)**.<br>- Proteksi SQL Injection via **Drizzle ORM** dan relasi **`ON DELETE RESTRICT`**.<br>- Pencatatan `audit_logs` permanen untuk setiap perubahan jadwal dan reset administratif; otorisasi satu role per akun, isolasi data dan pencabutan sesi lama saat reset. |
-| **NFR-09** | **Language** | Seluruh label UI, format penanggalan/waktu (WIB), pesan kesalahan, dan dokumen ekspor menggunakan **Bahasa Indonesia baku**. |
-| **NFR-10** | **Branding Compliance** | Tema antarmuka (token warna Panda CSS) dan dokumen PDF hasil ekspor wajib memuat identitas visual resmi, kop surat, dan logo **Institut Teknologi Sumatera (ITERA)**. *(Scope note MVP/hackathon: identitas visual ITERA ditunda ke rilis enterprise; MVP memakai tema Persona 5 + Orbit Planet dengan palet gold/ink/red. Amandemen ini dicatat di tech stack.md §11.)* |
+| **NFR-01** | **Availability** | System availability minimum **99.5%** during active academic semester. |
+| **NFR-02** | **Reliability & Zero-Clash** | *Hard Constraint* violation tolerance (room conflict, 15m buffer, active lecturer, lecturer preference, student KRS NIM, blackout window, SKS sibling) is **EXACTLY 0% (Zero)**. Import and mutation transactions must be **ACID Atomic**. |
+| **NFR-03** | **Ergonomy & Visual UI** | Matrix calendar interface (*time-grid*) uses **SolidJS (Zero Virtual DOM)** and **Panda CSS** with instant visual color sensor ($0\text{ ms}$ network latency during *drag-and-drop*) and minimum *tap target* **44 × 44 CSS px** on controls, not every tick. Mobile first, keyboard access, drag-and-drop alternative, WCAG AA, status not dependent on color only; detail FDD-26. |
+| **NFR-04** | **Portability** | Based on modern web standards (HTML5/CSS Layers/ES2024) responsive mobile first on phone, tablet, laptop and desktop across OS. |
+| **NFR-05** | **Memory Budget** | Bun runtime *heap memory* consumption during solver computation is limited to maximum **$\le 512\text{ MB}$** with **0 memory leak**. |
+| **NFR-06** | **Response Time** | - Automatic master schedule solver execution completes within **$\le 60\text{ seconds}$** for load $\le 300$ classes.<br>- Empty *reschedule* slot recommendation search completes within **$\le 2.0\text{ seconds}$**.<br>- Student personal schedule query completes within **$\le 150\text{ ms}$ (p95)** under load $\le 500$ concurrent users. |
+| **NFR-07** | **Safety** | *Not Applicable (N/A)* — Pure information system without hazardous hardware instrument control. |
+| **NFR-08** | **Security, Concurrency & Audit** | - Password *hashed* with **Native Bun Argon2id**.<br>- **Dual JWT** authentication + **Elysia RBAC Macro** authorization.<br>- *Race condition* protection using **Optimistic Locking (`version`)** and **Idempotency-Key (SHA-256, 24h TTL)**.<br>- SQL Injection protection via **Drizzle ORM** and **`ON DELETE RESTRICT`** relation.<br>- Permanent `audit_logs` recording for every schedule change and administrative reset; one role per account authorization, data isolation and old session revocation on reset. |
+| **NFR-09** | **Language** | All UI labels, date/time format (WIB), error messages, and export documents use standard Indonesian. |
+| **NFR-10** | **Branding Compliance** | Interface theme (Panda CSS color tokens) and exported PDF documents must contain official visual identity, letterhead, and logo **Institut Teknologi Sumatera (ITERA)**. *(Scope note MVP/hackathon: ITERA visual identity is postponed to enterprise release; MVP uses Persona 5 + Orbit Planet theme with gold/ink/red palette. This amendment is recorded in tech stack.md §11.)* |
 
 ---
 
-## 7. Kontrak Struktur Berkas Impor Atomik (`.xlsx`)
+## 7. Atomic Import File Structure Contract (`.xlsx`)
 
-Untuk memenuhi `FR-SCHED-02`, berkas spreadsheet yang diunggah ke endpoint `POST /api/import/batch` wajib memiliki tepat 4 *sheet* dengan nama dan kolom berikut:
+To fulfill `FR-SCHED-02`, uploaded spreadsheet file to endpoint `POST /api/import/batch` must have exactly 4 *sheets* with names and columns as follows:
 
 ### Sheet 1: `Ruangan`
-| Kolom | Tipe Data | Contoh | Aturan Validasi TypeBox |
+| Column | Data Type | Example | TypeBox Validation Rule |
 | :--- | :--- | :--- | :--- |
-| `kode_ruang` | String (PK) | `GK1-302` | Wajib unik, panjang 3–20 karakter, alfanumerik & tanda hubung. |
-| `nama_ruang` | String | `Ruang Kelas GKU 1 Lt. 3` | Wajib diisi, maks 100 karakter. |
-| `kapasitas` | Integer | `60` | Bilangan bulat positif $\ge 10$ dan $\le 500$. |
-| `tipe_ruang` | Enum | `TEORI` | Wajib bernilai `TEORI` atau `LAB`. |
-| `kategori` | Enum | `GKU` | Wajib bernilai `PRODI` atau `GKU`. |
+| `kode_ruang` | String (PK) | `GK1-302` | Must be unique, 3–20 characters long, alphanumeric & hyphen. |
+| `nama_ruang` | String | `Ruang Kelas GKU 1 Lt. 3` | Required, max 100 characters. |
+| `kapasitas` | Integer | `60` | Positive integer $\ge 10$ and $\le 500$. |
+| `tipe_ruang` | Enum | `TEORI` | Must be `TEORI` or `LAB`. |
+| `kategori` | Enum | `GKU` | Must be `PRODI` or `GKU`. |
 
 ### Sheet 2: `Dosen`
-| Kolom | Tipe Data | Contoh | Aturan Validasi TypeBox |
+| Column | Data Type | Example | TypeBox Validation Rule |
 | :--- | :--- | :--- | :--- |
-| `nip` | String (PK) | `199008152019031012` | Wajib unik, angka/alfanumerik 5–30 karakter. |
-| `nama_dosen` | String | `Dr. Budi Santoso, S.Kom., M.T.` | Wajib diisi, maks 120 karakter. |
-| `email` | String | `budi.santoso@if.itera.ac.id` | Format email valid dan unik. |
+| `nip` | String (PK) | `199008152019031012` | Must be unique, numeric/alphanumeric 5–30 characters. |
+| `nama_dosen` | String | `Dr. Budi Santoso, S.Kom., M.T.` | Required, max 120 characters. |
+| `email` | String | `budi.santoso@if.itera.ac.id` | Valid and unique email format. |
 
 ### Sheet 3: `Matakuliah_Kelas`
-| Kolom | Tipe Data | Contoh | Aturan Validasi TypeBox |
+| Column | Data Type | Example | TypeBox Validation Rule |
 | :--- | :--- | :--- | :--- |
-| `kode_mk` | String | `IF2104` | Kode mata kuliah, 4–15 karakter. |
-| `nama_mk` | String | `Dasar Rekayasa Perangkat Lunak` | Wajib diisi, maks 120 karakter. |
-| `sks` | Integer | `3` | Bilangan bulat antara `1` s.d. `6`. |
-| `tipe_mk` | Enum | `TEORI` | Wajib bernilai `TEORI` atau `LAB`. |
-| `semester_mk`| Integer | `3` | Semester kurikulum antara `1` s.d. `8`. |
-| `nama_kelas` | String | `RA` | Kode paralel kelas (kombinasi `kode_mk` + `nama_kelas` wajib unik). |
-| `nip_dosen` | String (FK) | `199008152019031012` | Wajib merujuk pada `nip` yang ada di Sheet `Dosen`. |
+| `kode_mk` | String | `IF2104` | Course code, 4–15 characters. |
+| `nama_mk` | String | `Dasar Rekayasa Perangkat Lunak` | Required, max 120 characters. |
+| `sks` | Integer | `3` | Integer between `1` and `6`. |
+| `tipe_mk` | Enum | `TEORI` | Must be `TEORI` or `LAB`. |
+| `semester_mk`| Integer | `3` | Curriculum semester between `1` and `8`. |
+| `nama_kelas` | String | `RA` | Class parallel code (combination `kode_mk` + `nama_kelas` must be unique). |
+| `nip_dosen` | String (FK) | `199008152019031012` | Must refer to `nip` existing in Sheet `Dosen`. |
 
 ### Sheet 4: `KRS_Mahasiswa`
-| Kolom | Tipe Data | Contoh | Aturan Validasi TypeBox |
+| Column | Data Type | Example | TypeBox Validation Rule |
 | :--- | :--- | :--- | :--- |
-| `nim` | String | `125140075` | NIM mahasiswa (8–15 digit). |
-| `nama_mhs` | String | `Dzulkifli Anwar` | Wajib diisi, maks 120 karakter. |
-| `semester_mhs`| Integer | `3` | Semester aktif mahasiswa (`1` s.d. `14`). |
-| `kode_mk` | String (FK) | `IF2104` | Wajib merujuk pada kombinasi `kode_mk` + `nama_kelas` di Sheet 3. |
-| `nama_kelas` | String (FK) | `RA` | Wajib merujuk pada kombinasi `kode_mk` + `nama_kelas` di Sheet 3. |
-| `mengulang` | Boolean | `FALSE` | Bernilai `TRUE` atau `FALSE` (atau `1`/`0`). |
+| `nim` | String | `125140075` | Student NIM (8–15 digits). |
+| `nama_mhs` | String | `Dzulkifli Anwar` | Required, max 120 characters. |
+| `semester_mhs`| Integer | `3` | Active student semester (`1` to `14`). |
+| `kode_mk` | String (FK) | `IF2104` | Must refer to combination `kode_mk` + `nama_kelas` in Sheet 3. |
+| `nama_kelas` | String (FK) | `RA` | Must refer to combination `kode_mk` + `nama_kelas` in Sheet 3. |
+| `mengulang` | Boolean | `FALSE` | Must be `TRUE` or `FALSE` (or `1`/`0`). |
 
-*(Catatan Validasi Tambahan: Saat memproses Sheet 4, sistem menghitung total mahasiswa per kelas. Jika jumlah mahasiswa di suatu kelas melebihi kapasitas ruangan terbesar yang bertipe sesuai di Sheet 1, transaksi langsung ditolak saat validasi awal).*
-
----
-
-## 8. Batasan Ruang Lingkup (*Out of Scope*)
-
-Untuk menjaga fokus rekayasa sistem, ORBIT secara tegas **TIDAK mencakup**:
-1. Transaksi pengisian, perwalian, atau perubahan Kartu Rencana Studi (KRS) oleh mahasiswa (ORBIT menerima hasil akhir KRS melalui impor atomik).
-2. Pencatatan daftar hadir / presensi harian perkuliahan mahasiswa dan berita acara pengajaran harian.
-3. Manajemen pembayaran Uang Kuliah Tunggal (UKT) atau penilaian indeks prestasi akademik (IPK/KHS).
+*(Additional Validation Note: When processing Sheet 4, system calculates total students per class. If number of students in a class exceeds capacity of the largest matching-type room in Sheet 1, transaction is immediately rejected at initial validation).*
 
 ---
 
-## 9. Matriks Kerunutan (*Traceability Matrix*)
+## 8. Scope Limitation (*Out of Scope*)
 
-| ID Kebutuhan | Nama Kebutuhan | Artefak Desain (SKPL) | Target Sprint (SDLC) | Test Gate (XP TDD) |
+To maintain system engineering focus, ORBIT explicitly **DOES NOT cover**:
+1. Course Study Plan (KRS) filling, academic advising, or change transactions by students (ORBIT receives final KRS result via atomic import).
+2. Recording student daily class attendance / daily attendance and daily teaching report.
+3. Single Tuition Payment (UKT) payment management or academic achievement index (IPK/KHS) assessment.
+
+---
+
+## 9. Traceability Matrix (*Traceability Matrix*)
+
+| Requirement ID | Requirement Name | Design Artifact (SKPL) | Target Sprint (SDLC) | Test Gate (XP TDD) |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-SCHED-01** | Master Data, Blackout GKU, & Kunci Preferensi | UC-1, AD-1, CD-1 | Sprint 1 | `tests/unit/preferences.test.ts` |
-| **FR-SCHED-02** | Impor Batch Atomik (`.xlsx` 4-Sheet) | UC-1, AD-1, SD-1 | Sprint 1 | `tests/integration/atomic-import.test.ts` |
-| **FR-SCHED-03** | Generator Jadwal Deterministik (Fixed Seed) | UC-1, AD-1, SD-2 | Sprint 2 | `tests/unit/csp-solver.test.ts` |
-| **FR-SCHED-04** | Alokasi Parsial (`UNASSIGNED`) & Drag-Drop | UC-1, AD-1, SD-2 | Sprint 2 & 4 | `tests/unit/clash-sensor.test.ts` |
-| **FR-SCHED-05** | Alur Verifikasi & Approval Kaprodi | UC-1, AD-1, SD-3 | Sprint 5 | `tests/integration/approval.test.ts` |
-| **FR-SCHED-06** | Kalender 16 Minggu, SSE, & Ekspor PDF/Excel | UC-1, AD-1, SD-6 | Sprint 4 | `tests/integration/sse-export.test.ts` |
-| **FR-SCHED-07** | Reschedule Dinamis + Rekomendasi & Soft Lock | UC-1, AD-3, SD-4 | Sprint 3 | `tests/unit/reschedule-slots.test.ts` |
-| **FR-SCHED-08** | Direct Swap Setara SKS + Mutual Consent | UC-1, AD-2, SD-5 | Sprint 3 | `tests/integration/direct-swap.test.ts` |
-| **FR-SCHED-09** | Manajemen Kedaluwarsa & SLA Timeout H-1 | UC-1, AD-3, AD-4 | Sprint 5 | `tests/unit/sla-worker.test.ts` |
-| **FR-SCHED-10** | Administrative Emergency Override BAAK | UC-1, AD-4 | Sprint 5 | `tests/integration/override.test.ts` |
-| **FR-SCHED-11** | Notification Center & History | FDD-09/21–25 | Rekonsiliasi | TDD R-09/R-14 |
-| **FR-SCHED-12** | Preferensi pengalaman | FDD-05/25 | Rekonsiliasi | TDD R-10 |
-| **FR-SCHED-13** | Keamanan akun & recovery | FDD-01/20/25 | Rekonsiliasi | TDD R-11/R-12 |
+| **FR-SCHED-01** | Master Data, GKU Blackout, & Preference Lock | UC-1, AD-1, CD-1 | Sprint 1 | `tests/unit/preferences.test.ts` |
+| **FR-SCHED-02** | Atomic Batch Import (`.xlsx` 4-Sheet) | UC-1, AD-1, SD-1 | Sprint 1 | `tests/integration/atomic-import.test.ts` |
+| **FR-SCHED-03** | Deterministic Schedule Generator (Fixed Seed) | UC-1, AD-1, SD-2 | Sprint 2 | `tests/unit/csp-solver.test.ts` |
+| **FR-SCHED-04** | Partial Allocation (`UNASSIGNED`) & Drag-Drop | UC-1, AD-1, SD-2 | Sprint 2 & 4 | `tests/unit/clash-sensor.test.ts` |
+| **FR-SCHED-05** | Kaprodi Verification & Approval Flow | UC-1, AD-1, SD-3 | Sprint 5 | `tests/integration/approval.test.ts` |
+| **FR-SCHED-06** | 16-Week Calendar, SSE, & PDF/Excel Export | UC-1, AD-1, SD-6 | Sprint 4 | `tests/integration/sse-export.test.ts` |
+| **FR-SCHED-07** | Dynamic Reschedule + Recommendation & Soft Lock | UC-1, AD-3, SD-4 | Sprint 3 | `tests/unit/reschedule-slots.test.ts` |
+| **FR-SCHED-08** | SKS-Equivalent Direct Swap + Mutual Consent | UC-1, AD-2, SD-5 | Sprint 3 | `tests/integration/direct-swap.test.ts` |
+| **FR-SCHED-09** | Expiry Management & H-1 SLA Timeout | UC-1, AD-3, AD-4 | Sprint 5 | `tests/unit/sla-worker.test.ts` |
+| **FR-SCHED-10** | BAAK Administrative Emergency Override | UC-1, AD-4 | Sprint 5 | `tests/integration/override.test.ts` |
+| **FR-SCHED-11** | Notification Center & History | FDD-09/21–25 | Reconciliation | TDD R-09/R-14 |
+| **FR-SCHED-12** | Experience Preference | FDD-05/25 | Reconciliation | TDD R-10 |
+| **FR-SCHED-13** | Account Security & Recovery | FDD-01/20/25 | Reconciliation | TDD R-11/R-12 |
 
-## 10. Batasan revisi dan keputusan terbuka
+## 10. Revision Limitations and Open Decisions
 
-- Kewenangan khusus petugas reset, prosedur verifikasi identitas, dan penyampaian kredensial sementara belum dipilih; jangan aktifkan reset sampai kebijakan ini disetujui.
-- Kewajiban alasan penolakan oleh dosen mitra belum dipertegas; alasan Kaprodi wajib. Definisi statistik, kebijakan retensi draf/riwayat dan detail reopen saat proses aktif perlu review TDD.
-- Tidak ada perluasan ke presensi, pengisian KRS, global search, custom report builder, multi-role, SSO atau offline mutation queue. FDD mengatur rincian visual; design token kandidat dan target performa tambahan belum merupakan hasil pengujian.
-- Kontrak teknis tambahan pada TDD v1.1 merupakan rancangan; implementasi dan acceptance test belum diverifikasi.
+- Special reset officer authority, identity verification procedure, and temporary credential delivery are not yet chosen; do not enable reset until this policy is approved.
+- Partner lecturer rejection reason requirement is not yet enforced; Kaprodi reason is required. Statistic definition, draft/history retention policy and reopen details during active process need TDD review.
+- No expansion to attendance, KRS filling, global search, custom report builder, multi-role, SSO or offline mutation queue. FDD regulates visual details; candidate design tokens and additional performance targets are not yet test results.
+- Additional technical contracts on TDD v1.1 are drafts; implementation and acceptance test are not yet verified.

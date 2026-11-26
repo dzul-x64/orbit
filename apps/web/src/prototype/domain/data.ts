@@ -1,3 +1,4 @@
+// @impl:I18N-01
 import type { Course, DemoPage, DemoState, Role } from "./models";
 
 export interface RoleInfo {
@@ -8,40 +9,40 @@ export interface RoleInfo {
 
 export const ROLES: Record<Role, RoleInfo> = {
   MAHASISWA: {
-    name: "Mahasiswa",
-    desc: "Jadwal personal",
-    nav: ["Jadwal", "Perubahan", "Lainnya"],
+    name: "Student",
+    desc: "Personal schedule",
+    nav: ["Schedule", "Changes", "Other"],
   },
   DOSEN: {
-    name: "Dosen",
-    desc: "Kelola jadwal mengajar",
-    nav: ["Jadwal", "Pengajuan", "Preferensi", "Lainnya"],
+    name: "Lecturer",
+    desc: "Manage teaching schedule",
+    nav: ["Schedule", "Requests", "Preferences", "Other"],
   },
   KAPRODI: {
-    name: "Kaprodi",
-    desc: "Review & persetujuan",
-    nav: ["Persetujuan", "Jadwal", "Statistik", "Lainnya"],
+    name: "Head of Study Program",
+    desc: "Review & approval",
+    nav: ["Approvals", "Schedule", "Statistics", "Other"],
   },
   BAAK: {
     name: "BAAK",
-    desc: "Operasional akademik",
-    nav: ["Beranda", "Data", "Jadwal", "Lainnya"],
+    desc: "Academic operations",
+    nav: ["Home", "Data", "Schedule", "Other"],
   },
 };
 
 export const SYMBOLS = {
-  Jadwal: "▦",
-  Perubahan: "↺",
-  Lainnya: "☰",
-  Pengajuan: "⇄",
-  Preferensi: "◫",
-  Persetujuan: "✓",
-  Statistik: "▥",
-  Beranda: "⌂",
+  Schedule: "▦",
+  Changes: "↺",
+  Other: "☰",
+  Requests: "⇄",
+  Preferences: "◫",
+  Approvals: "✓",
+  Statistics: "▥",
+  Home: "⌂",
   Data: "▤",
 } as const;
 
-export const DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"] as const;
+export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] as const;
 
 export const COURSES: Course[] = [
   { n: "Basis Data", d: 0, start: 420, dur: 100, r: "GK1-101", code: "IF201" },
@@ -63,10 +64,10 @@ export const INITIAL_STATE: DemoState = {
     {
       id: 1,
       name: "Basis Data — RA",
-      type: "Insidental",
-      status: "Menunggu persetujuan",
-      from: "Senin · 07.00–08.40 · GK1-101",
-      to: "Rabu · 10.00–11.40 · GK1-102",
+      type: "Incidental",
+      status: "Awaiting approval",
+      from: "Monday · 07.00–08.40 · GK1-101",
+      to: "Wednesday · 10.00–11.40 · GK1-102",
     },
   ],
   allocated: 297,

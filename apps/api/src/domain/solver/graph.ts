@@ -9,17 +9,17 @@ export type KrsDatum = {
 export type ConflictGraph = Map<string, Set<string>>;
 
 /**
- * Bangun graf konflik statis (pseudo-code §4).
+ * Build the static conflict graph (pseudo-code §4).
  *
- * Dua simpul A-B saling berhubung jika:
- *  - shareLecturer: lecturerId sama
+ * Two nodes A-B are connected if:
+ *  - shareLecturer: same lecturerId
  *  - shareStudent: >= 1 NIM overlap (enrolledNIMs, cross-check krsData per courseId)
- *  - isSibling: siblingId saling menunjuk (sessionId)
+ *  - isSibling: siblingId mutually point to each other (sessionId)
  *
- * Setiap session selalu ada sebagai kunci (bahkan set rong).
+ * Every session always exists as a key (even with an empty set).
  *
- * Ponytail: saat ini krsData dicocokkan hanya via courseId (Session belum punya
- * field className). Tambahkan pencocokan className bila Session diperkaya.
+ * Note: currently krsData is matched only via courseId (Session has no
+ * className field yet). Add className matching once Session is extended.
  */
 export function buildConflictGraph(sessions: Session[], krsData: KrsDatum[]): ConflictGraph {
   const graph: ConflictGraph = new Map();

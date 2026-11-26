@@ -70,7 +70,7 @@ describe("evaluateSlot", () => {
 
   it("uses bufferRoomMask when provided", () => {
     const p = base();
-    p.roomOccupancyMask = bit(0); // tidak bentrok dengan slot
+    p.roomOccupancyMask = bit(0); // no clash with the slot
     p.bufferRoomMask = bit(0); // buffer bentrok
     expect(evaluateSlot(p)).toEqual({
       state: "CLASH_DANGER",

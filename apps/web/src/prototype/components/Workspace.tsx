@@ -121,23 +121,23 @@ export function Workspace(props: { store: DemoStore }): JSX.Element {
 
     function content(): JSX.Element {
       switch (st.page) {
-        case "Jadwal":
+        case "Schedule":
           if (role !== "BAAK") {
             return <CalendarView store={props.store} />;
           }
           return (
             <>
-              {head("Editor jadwal", "Penempatan sesi · staged commit")}
+              {head("Schedule editor", "Session placement · staged commit")}
               <div class={banner}>
-                <strong>{300 - allocated - staged.length} sesi belum teralokasi</strong>
-                <p>{staged.length} perubahan lokal · belum disimpan</p>
+                <strong>{300 - allocated - staged.length} sessions unallocated</strong>
+                <p>{staged.length} local changes · unsaved</p>
               </div>
               <div class={stack}>
                 <button type="button" class={btn} data-action="place">
-                  Tempatkan sesi
+                  Place session
                 </button>
                 <button type="button" class={cx(btn, btnSecondary)} data-action="saveDraft">
-                  Simpan draf
+                  Save draft
                 </button>
               </div>
               <Panel>
@@ -153,12 +153,12 @@ export function Workspace(props: { store: DemoStore }): JSX.Element {
                   data-action="submitMaster"
                   disabled={allocated !== 300 || staged.length > 0 || review || published}
                 >
-                  Ajukan ke Kaprodi
+                  Submit to Head of Study Program
                 </button>
               </Panel>
               <Panel>
                 {staged.map((s) => (
-                  <ListRow title={s} description="Penempatan lokal" />
+                  <ListRow title={s} description="Local placement" />
                 ))}
               </Panel>
               <div class={calWrap}>
@@ -166,23 +166,23 @@ export function Workspace(props: { store: DemoStore }): JSX.Element {
               </div>
             </>
           );
-        case "Perubahan":
+        case "Changes":
           return (
             <>
-              {head("Perubahan", "Riwayat jadwal personal")}
+              {head("Changes", "Personal schedule history")}
               <Panel>
                 <ListRow
-                  title="Basis Data — RA"
-                  description="Insidental · Minggu 5 · Senin 07.00 → Rabu 10.00"
+                  title="Database — RA"
+                  description="Incidental · Week 5 · Monday 07.00 → Wednesday 10.00"
                   action="history"
                 />
               </Panel>
             </>
           );
-        case "Pengajuan":
+        case "Requests":
           return (
             <>
-              {head("Pengajuan", "Pantau permohonan dan respons")}
+              {head("Requests", "Monitor requests and responses")}
               <Panel>
                 <div class={stack}>
                   <For each={st.tickets}>
@@ -198,15 +198,23 @@ export function Workspace(props: { store: DemoStore }): JSX.Element {
               </Panel>
             </>
           );
-        case "Preferensi": {
-          const days = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+        case "Preferences": {
+          const days = [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday",
+          ];
           const fromError = props.store.errors().from;
           return (
             <>
-              {head("Preferensi", "Tandai waktu ketidaktersediaan mengajar")}
+              {head("Preferences", "Mark teaching unavailability times")}
               <Panel>
                 <div class={stack}>
-                  <label for="prefday">Hari</label>
+                  <label for="prefday">Day</label>
                   <select id="prefday">
                     {days.map((d) => (
                       <option value={d}>{d}</option>
@@ -215,66 +223,66 @@ export function Workspace(props: { store: DemoStore }): JSX.Element {
                 </div>
                 <div class={split}>
                   <div class={stack}>
-                    <label for="from">Mulai (WIB)</label>
+                    <label for="from">Start (WIB)</label>
                     <input id="from" type="time" min="07:00" max="17:55" step="300" value="08:00" />
                   </div>
                   <div class={stack}>
-                    <label for="to">Selesai (WIB)</label>
+                    <label for="to">End (WIB)</label>
                     <input id="to" type="time" min="07:05" max="18:00" step="300" value="10:00" />
                   </div>
                 </div>
                 {fromError && <p class={muted}>{fromError}</p>}
-                <OrbitButton action="preference" label="Simpan rentang" />
+                <OrbitButton action="preference" label="Save range" />
                 <div id="prefs">
                   <For each={st.pref}>
-                    {(p) => <ListRow title={p} description="Tidak tersedia" />}
+                    {(p) => <ListRow title={p} description="Not available" />}
                   </For>
                 </div>
               </Panel>
             </>
           );
         }
-        case "Persetujuan":
+        case "Approvals":
           return (
             <>
-              {head("Pusat persetujuan", "Tinjau perubahan sebelum menetapkan keputusan")}
+              {head("Approvals", "Review changes before making a decision")}
               <div class={dashboardOrbit}>
                 <div class={metricgrid}>
                   {Metric({
-                    label: "Tiket menunggu",
-                    value: st.tickets.filter((t) => t.status.startsWith("Menunggu")).length,
+                    label: "Tickets awaiting",
+                    value: st.tickets.filter((t) => t.status.startsWith("Awaiting")).length,
                     tone: "warn",
                   })}
-                  {Metric({ label: "Jadwal master", value: review ? "1" : "0" })}
+                  {Metric({ label: "Master schedule", value: review ? "1" : "0" })}
                 </div>
               </div>
               <Panel>
                 {st.tickets
-                  .filter((t) => t.status !== "Menunggu persetujuan mitra")
+                  .filter((t) => t.status !== "Awaiting peer consent")
                   .map((t) => (
                     <ListRow title={t.name} action={`ticket:${t.id}`} />
                   ))}
                 {review && (
                   <ListRow
-                    title="Jadwal master"
-                    description="300/300 sesi · 0 konflik (simulasi)"
+                    title="Master schedule"
+                    description="300/300 sessions · 0 conflicts (simulation)"
                     action="masterReview"
                   />
                 )}
               </Panel>
             </>
           );
-        case "Statistik":
+        case "Statistics":
           return (
             <>
-              {head("Statistik", "Distribusi sesi per hari · data contoh")}
+              {head("Statistics", "Session distribution per day · sample data")}
               <Panel>
                 {[
-                  { day: "Senin", v: 68 },
-                  { day: "Selasa", v: 62 },
-                  { day: "Rabu", v: 65 },
-                  { day: "Kamis", v: 60 },
-                  { day: "Jumat", v: 45 },
+                  { day: "Monday", v: 68 },
+                  { day: "Tuesday", v: 62 },
+                  { day: "Wednesday", v: 65 },
+                  { day: "Thursday", v: 60 },
+                  { day: "Friday", v: 45 },
                 ].map((row) => (
                   <div class={stack}>
                     <span>{row.day}</span>
@@ -287,16 +295,16 @@ export function Workspace(props: { store: DemoStore }): JSX.Element {
               </Panel>
             </>
           );
-        case "Beranda":
+        case "Home":
           return (
             <>
-              {head("Pusat operasional", "Semester Ganjil 2026/2027")}
+              {head("Home", "Odd Semester 2026/2027")}
               <div class={dashboardOrbit}>
                 <OrbitMetric value={Math.round((allocated / 300) * 100)} />
                 <div class={metricgrid}>
-                  {Metric({ label: "Sesi teralokasi", value: `${allocated}/300` })}
-                  {Metric({ label: "Belum teralokasi", value: 300 - allocated, tone: "warn" })}
-                  {Metric({ label: "Bentrok (demo)", value: 0, tone: "green" })}
+                  {Metric({ label: "Sessions allocated", value: `${allocated}/300` })}
+                  {Metric({ label: "Unallocated", value: 300 - allocated, tone: "warn" })}
+                  {Metric({ label: "Conflicts (demo)", value: 0, tone: "green" })}
                 </div>
               </div>
               <Panel>
@@ -314,15 +322,15 @@ export function Workspace(props: { store: DemoStore }): JSX.Element {
                 </div>
                 <h3>
                   {published
-                    ? "Jadwal diterbitkan"
+                    ? "Schedule published"
                     : allocated === 300
-                      ? "Draf lengkap"
-                      : "Selesaikan penempatan sesi"}
+                      ? "Draft complete"
+                      : "Complete session placement"}
                 </h3>
-                <p>{300 - allocated} sesi belum memperoleh slot.</p>
+                <p>{300 - allocated} sessions have no slot yet.</p>
                 <div class={stack}>
-                  <OrbitButton action="nav:Jadwal" label="Buka editor" />
-                  <OrbitButton action="generator" variant="secondary" label="Jalankan generator" />
+                  <OrbitButton action="nav:Schedule" label="Open editor" />
+                  <OrbitButton action="generator" variant="secondary" label="Run generator" />
                 </div>
               </Panel>
             </>
@@ -331,20 +339,20 @@ export function Workspace(props: { store: DemoStore }): JSX.Element {
           return (
             <>
               {head(
-                "Data master",
-                "Data akademik simulasi",
-                <OrbitButton action="import" label="Impor demo" />,
+                "Master data",
+                "Academic simulation data",
+                <OrbitButton action="import" label="Import demo" />,
               )}
               <Panel>
                 {[
-                  { name: "Ruangan", count: 10 },
-                  { name: "Dosen", count: 45 },
-                  { name: "Mata kuliah & kelas", count: 300 },
-                  { name: "KRS Mahasiswa", count: 2000 },
+                  { name: "Rooms", count: 10 },
+                  { name: "Lecturers", count: 45 },
+                  { name: "Courses & classes", count: 300 },
+                  { name: "Student course plans", count: 2000 },
                 ].map((row, i) => (
                   <ListRow
                     title={row.name}
-                    description={`${row.count} entri contoh`}
+                    description={`${row.count} sample entries`}
                     action={`entity:${i}`}
                   />
                 ))}
@@ -354,15 +362,15 @@ export function Workspace(props: { store: DemoStore }): JSX.Element {
         default:
           return (
             <>
-              {head("Lainnya", "Pengaturan dan informasi akun")}
+              {head("Other", "Account settings and information")}
               <Panel>
-                <ListRow title="Profil" description={ROLES[role]?.name ?? ""} action="profile" />
+                <ListRow title="Profile" description={ROLES[role]?.name ?? ""} action="profile" />
                 <ListRow
-                  title="Pengaturan"
-                  description="Intensitas gerak dan atmosfer"
+                  title="Settings"
+                  description="Motion intensity and atmosphere"
                   action="settings"
                 />
-                <ListRow title="Keluar" description="Akhiri akun demo" action="home" />
+                <ListRow title="Sign out" description="End demo account" action="home" />
               </Panel>
             </>
           );
@@ -391,7 +399,7 @@ export function OrbitMetric(props: { value: number }): JSX.Element {
     <div class={dashboardOrbit}>
       <div class={orbitCircle}>
         <svg viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg">
-          <title>ORBIT / ALOKASI</title>
+          <title>ORBIT / ALLOCATION</title>
           <defs>
             <radialGradient id="dg">
               <stop offset="0%" stop-color="#c0a146" stop-opacity={0.33} />
@@ -435,9 +443,9 @@ export function OrbitMetric(props: { value: number }): JSX.Element {
         </svg>
       </div>
       <div>
-        <Mono>ORBIT / ALOKASI</Mono>
+        <Mono>ORBIT / ALLOCATION</Mono>
         <h2 class={dashboardOrbitH2}>{props.value}%</h2>
-        <p class={muted}>Kelengkapan alokasi sesi pada dataset simulasi.</p>
+        <p class={muted}>Session allocation completeness in the simulation dataset.</p>
       </div>
     </div>
   );

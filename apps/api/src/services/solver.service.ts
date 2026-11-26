@@ -17,7 +17,7 @@ export async function generateSchedule(
   scheduleId: string,
   seed: number,
 ): Promise<{ assigned: Assignment[]; unassigned: Session[]; isOptimal: boolean }> {
-  // 1. Muat ruangan dari tabel rooms.
+  // 1. Load rooms from table rooms.
   const roomRows = await db.select().from(rooms);
   const solverRooms: Room[] = roomRows.map((r) => ({
     id: r.kode_ruang ?? "",
@@ -25,7 +25,7 @@ export async function generateSchedule(
     capacity: r.kapasitas ?? 0,
   }));
 
-  // 2. Muat matakuliah_kelas + NIM terdaftar (join dengan krs_entries).
+  // 2. Load course_class + registered NIMs (join with krs_entries).
   const courseRows = await db.select().from(courses);
   const krsRows = await db
     .select({
@@ -57,21 +57,21 @@ export async function generateSchedule(
     };
   });
 
-  // 3. Entri KRS.
+  // 3. KRS entries.
   const solverKrs: KRS[] = krsRows.map((k) => ({
     nim: k.nim,
     courseId: `${k.kode_mk}|${k.nama_kelas}`,
     className: k.nama_kelas,
   }));
 
-  // 4. Masker blackout (base only; belum ada tabel blackout di schema).
+  // 4. Blackout mask (base only; no blackout table in schema yet).
   const blackoutMask = buildBlackoutMask();
 
-  // 5. Jalankan ORBIT solver.
+  // 5. Run ORBIT solver.
   const result = runOrbitSolver(solverCourses, solverRooms, solverKrs, blackoutMask, seed);
 
-  // 6. Persist setiap assignment sebagai baris schedule_slots.
-  //    tick = 5 menit => startMinute = startTick * 5, durationMinutes = durationTicks * 5.
+  // 6. Persist each assignment as schedule_slots row.
+  //    tick = 5 minutes => startMinute = startTick * 5, durationMinutes = durationTicks * 5.
   const slotRows = result.assigned.map((a) => ({
     scheduleId,
     sessionId: a.sessionId,
@@ -81,7 +81,7 @@ export async function generateSchedule(
     durationMinutes: a.durationTicks * 5,
   }));
 
-  // 7. Tandai jadwal siap draft + simpan seed (secara atomic).
+  // 7. Mark schedule draft-ready + save seed (atomically).
   await db.transaction(async (tx) => {
     if (slotRows.length > 0) {
       await tx.insert(scheduleSlots).values(slotRows);

@@ -1,15 +1,15 @@
-Berikut adalah rancangan **pseudo-code algoritma constraint solver** untuk ORBIT.
+Here is the **pseudo-code design of the constraint solver algorithm** for ORBIT.
 
-Pendekatan yang digunakan adalah **Constraint Satisfaction Problem (CSP)** dengan kombinasi:
+The approach used is **Constraint Satisfaction Problem (CSP)** with a combination:
 
-1. **MRV (_Minimum Remaining Values_) & Degree Heuristic** (memilih kelas tersulit lebih dulu).
-2. **Forward Checking & Bitwise Collision Detection** (pengecekan bentrok $O(1)$).
-3. **Deterministic Backtracking dengan PRNG (_Fixed Random Seed_)**.
-4. **Fallback Handling (_Unassigned List_)** jika terjadi kondisi _overconstrained_.
+1. **MRV (_Minimum Remaining Values_) & Degree Heuristic** (choose the hardest class first).
+2. **Forward Checking & Bitwise Collision Detection** ($O(1)$ conflict check).
+3. **Deterministic Backtracking with PRNG (_Fixed Random Seed_)**.
+4. **Fallback Handling (_Unassigned List_)** if an _overconstrained_ condition occurs.
 
 ---
 
-### Pseudo-Code Algoritma Solver ORBIT
+### ORBIT Solver Algorithm Pseudo-Code
 
 ```typescript
 /**
@@ -19,14 +19,14 @@ Pendekatan yang digunakan adalah **Constraint Satisfaction Problem (CSP)** denga
  */
 
 // ----------------------------------------------------------------------------
-// 1. KONSTANTA & INVARIAN DISKRIT (ITERA RULES)
+// 1. CONSTANTS & DISCRETE INVARIANTS (ITERA RULES)
 // ----------------------------------------------------------------------------
-const TICKS_PER_HOUR = 12; // 1 tick = 5 menit
-const TICKS_PER_DAY = 132; // 07.00 - 18.00 (11 jam * 12 tick)
-const TOTAL_WEEK_TICKS = 660; // 5 hari * 132 tick
-const BUFFER_TICKS = 3; // 15 menit = 3 tick
-const THEORY_SKS_TICKS = 10; // 1 SKS Teori = 50 menit = 10 tick
-const LAB_SKS_TICKS = 34; // 1 SKS Praktikum = 170 menit = 34 tick
+const TICKS_PER_HOUR = 12; // 1 tick = 5 minutes
+const TICKS_PER_DAY = 132; // 07.00 - 18.00 (11 hours * 12 ticks)
+const TOTAL_WEEK_TICKS = 660; // 5 days * 132 ticks
+const BUFFER_TICKS = 3; // 15 minutes = 3 ticks
+const THEORY_SKS_TICKS = 10; // 1 Theory SKS = 50 minutes = 10 ticks
+const LAB_SKS_TICKS = 34; // 1 Lab SKS = 170 minutes = 34 ticks
 
 // ----------------------------------------------------------------------------
 // 2. DETERMINISTIC PRNG (Mulberry32) - FIXED SEED
@@ -36,7 +36,7 @@ class DeterministicPRNG {
   constructor(seed: number) {
     this.state = seed;
   }
-  // Menghasilkan bilangan acak float [0, 1) yang 100% konsisten/reproducible
+  // Generate a consistent/reproducible 100% random float [0, 1)
   next(): number {
     this.state |= 0;
     this.state = (this.state + 0x6d2b79f5) | 0;
@@ -45,7 +45,7 @@ class DeterministicPRNG {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  // Shuffle array secara deterministik (Fisher-Yates)
+  // Shuffle array deterministically (Fisher-Yates)
   shuffle<T>(array: T[]): T[] {
     const arr = [...array];
     for (let i = arr.length - 1; i > 0; i--) {
@@ -57,31 +57,31 @@ class DeterministicPRNG {
 }
 
 // ----------------------------------------------------------------------------
-// 3. FUNGSI PRA-PEMROSESAN: PEMECAHAN SKS (> 3 SKS)
+// 3. PRE-PROCESSING FUNCTION: SKS SPLITTING (> 3 SKS)
 // ----------------------------------------------------------------------------
 function splitCourseSessions(courses: Course[]): Session[] {
   const sessions: Session[] = [];
 
   for (const c of courses) {
     if (c.isLab) {
-      // Praktikum tidak dipecah (misal: 1 SKS Lab = 170 menit)
+      // Lab is not split (e.g., 1 Lab SKS = 170 minutes)
       sessions.push(createSession(c, c.sks * LAB_SKS_TICKS, null));
     } else if (c.sks <= 3) {
       sessions.push(createSession(c, c.sks * THEORY_SKS_TICKS, null));
     } else if (c.sks === 4) {
-      // Aturan ITERA: 4 SKS -> 2 + 2 pada dua hari berbeda
+      // ITERA Rule: 4 SKS -> 2 + 2 on two different days
       const s1 = createSession(c, 2 * THEORY_SKS_TICKS, "SIB_A");
       const s2 = createSession(c, 2 * THEORY_SKS_TICKS, "SIB_B");
-      linkSiblings(s1, s2); // Tandai agar dilarang dijadwalkan di hari yang sama
+      linkSiblings(s1, s2); // Mark as forbidden to schedule on the same day
       sessions.push(s1, s2);
     } else if (c.sks === 5) {
-      // Aturan ITERA: 5 SKS -> 3 + 2 pada dua hari berbeda
+      // ITERA Rule: 5 SKS -> 3 + 2 on two different days
       const s1 = createSession(c, 3 * THEORY_SKS_TICKS, "SIB_A");
       const s2 = createSession(c, 2 * THEORY_SKS_TICKS, "SIB_B");
       linkSiblings(s1, s2);
       sessions.push(s1, s2);
     } else {
-      // Ganjil N >= 5 -> ganjil terbesar + genap
+      // Odd N >= 5 -> largest odd + even
       const oddPart = Math.floor(c.sks / 2) + 1;
       const evenPart = c.sks - oddPart;
       const s1 = createSession(c, oddPart * THEORY_SKS_TICKS, "SIB_A");
@@ -94,15 +94,15 @@ function splitCourseSessions(courses: Course[]): Session[] {
 }
 
 // ----------------------------------------------------------------------------
-// 4. PEMBENTUKAN GRAF KONFLIK (STATIC CONFLICT GRAPH)
+// 4. CONFLICT GRAPH CONSTRUCTION (STATIC CONFLICT GRAPH)
 // ----------------------------------------------------------------------------
 function buildConflictGraph(sessions: Session[], krsData: KRS[]): ConflictGraph {
   const graph = new Map<SessionId, Set<SessionId>>();
 
-  // Hubungkan simpul Sesi A dan B jika:
-  // 1. Memiliki dosen yang sama
-  // 2. Berbagi minimal 1 mahasiswa (NIM) yang sama via data KRS
-  // 3. Merupakan saudara pecahan mata kuliah (Sibling SKS)
+  // Connect Session A and B nodes if:
+  // 1. Same lecturer
+  // 2. Share at least 1 student (NIM) via KRS data
+  // 3. Siblings of split course (Sibling SKS)
   for (let i = 0; i < sessions.length; i++) {
     for (let j = i + 1; j < sessions.length; j++) {
       const sA = sessions[i];
@@ -122,7 +122,7 @@ function buildConflictGraph(sessions: Session[], krsData: KRS[]): ConflictGraph 
 }
 
 // ----------------------------------------------------------------------------
-// 5. HELPER BITMASK: GENERASI MASKER WAKTU
+// 5. BITMASK HELPER: TIME MASK GENERATION
 // ----------------------------------------------------------------------------
 function createTimeMask(dayIndex: number, startTick: number, durationTicks: number): WeekBitmask {
   const absoluteStart = dayIndex * TICKS_PER_DAY + startTick;
@@ -133,7 +133,7 @@ function createTimeMask(dayIndex: number, startTick: number, durationTicks: numb
   return mask;
 }
 
-// Masker Ruangan mencakup Buffer Time 15 Menit di belakangnya
+// Room Mask includes 15-minute Buffer Time behind it
 function createRoomReservationMask(
   dayIndex: number,
   startTick: number,
@@ -157,23 +157,23 @@ function runOrbitSolver(
   const sessions = splitCourseSessions(courses);
   const conflictGraph = buildConflictGraph(sessions, krs);
 
-  // Inisialisasi State Tracking
+  // Initialize State Tracking
   const state = {
-    roomOccupancy: new Map<RoomId, WeekBitmask>(), // Masker Ruang (+ Buffer)
-    lecturerOccupancy: new Map<LecturerId, WeekBitmask>(), // Masker Dosen
-    studentOccupancy: new Map<NIM, WeekBitmask>(), // Masker Mahasiswa
+    roomOccupancy: new Map<RoomId, WeekBitmask>(), // Room Mask (+ Buffer)
+    lecturerOccupancy: new Map<LecturerId, WeekBitmask>(), // Lecturer Mask
+    studentOccupancy: new Map<NIM, WeekBitmask>(), // Student Mask
     assignments: new Map<SessionId, Assignment>(),
     unassignedSessions: [] as Session[],
     backtrackCount: 0,
   };
 
-  // Inisialisasi bitmask 0n
+  // Initialize bitmask 0n
   rooms.forEach((r) => state.roomOccupancy.set(r.id, 0n));
 
-  // Susun kandidat Domain Slot untuk tiap sesi (hari, jam, ruang)
+  // Arrange Domain Slot candidates for each session (day, time, room)
   const domains = generateInitialDomains(sessions, rooms, blackoutMask, prng);
 
-  // Jalankan Recursive Search
+  // Run Recursive Search
   const success = solveBacktracking(
     sessions,
     domains,
@@ -187,12 +187,12 @@ function runOrbitSolver(
   return {
     isOptimal: success && state.unassignedSessions.length === 0,
     assigned: Array.from(state.assignments.values()),
-    unassigned: state.unassignedSessions, // Kelas yang gagal dialokasikan (FR-SCHED-04)
+    unassigned: state.unassignedSessions, // Classes that failed to be allocated (FR-SCHED-04)
   };
 }
 
 // ----------------------------------------------------------------------------
-// 7. ALGORITMA CORE: BACKTRACKING DENGAN MRV & FORWARD CHECKING
+// 7. CORE ALGORITHM: BACKTRACKING WITH MRV & FORWARD CHECKING
 // ----------------------------------------------------------------------------
 function solveBacktracking(
   unassigned: Session[],
@@ -203,23 +203,23 @@ function solveBacktracking(
   prng: DeterministicPRNG,
   maxBacktracks: number,
 ): boolean {
-  // Basis: Seluruh kelas berhasil dijadwalkan
+  // Base case: All classes successfully scheduled
   if (unassigned.length === 0) return true;
 
-  // Cek apakah mencapai batas toleransi komputasi (Overconstrained guard)
+  // Check if computation tolerance limit reached (Overconstrained guard)
   if (state.backtrackCount >= maxBacktracks) {
-    // Alihkan sisa kelas ke antrean UNASSIGNED (Partial Allocation)
+    // Move remaining classes to UNASSIGNED queue (Partial Allocation)
     state.unassignedSessions.push(...unassigned);
     return false;
   }
 
-  // HEURISTIK 1: MRV (Minimum Remaining Values)
-  // Pilih sesi yang domain slot validnya paling sedikit (paling sulit ditempatkan)
+  // HEURISTIC 1: MRV (Minimum Remaining Values)
+  // Select session with fewest valid domain slots (hardest to place)
   unassigned.sort((a, b) => {
     const domA = domains.get(a.id).length;
     const domB = domains.get(b.id).length;
     if (domA !== domB) return domA - domB;
-    // Tie-breaker: Degree Heuristic (memiliki tetangga konflik terbanyak)
+    // Tie-breaker: Degree Heuristic (most conflict neighbors)
     return conflictGraph.get(b.id).size - conflictGraph.get(a.id).size;
   });
 
@@ -227,7 +227,7 @@ function solveBacktracking(
   const remainingSessions = unassigned.slice(1);
   const candidateSlots = domains.get(currentSession.id);
 
-  // GUARD: Domain kosong sejak awal -> langsung UNASSIGNED (tanpa backtrack)
+  // GUARD: Domain empty from start -> directly UNASSIGNED (without backtrack)
   if (candidateSlots.length === 0) {
     state.unassignedSessions.push(currentSession);
     return solveBacktracking(
@@ -241,20 +241,20 @@ function solveBacktracking(
     );
   }
 
-  // Iterasi semua kandidat slot (sudah dishuffle secara deterministik)
+  // Iterate all slot candidates (already shuffled deterministically)
   for (const slot of candidateSlots) {
-    // VALIDASI HARD CONSTRAINTS (Bitwise O(1))
+    // HARD CONSTRAINT VALIDATION (Bitwise O(1))
     if (!isValidPlacement(currentSession, slot, state, conflictGraph, blackoutMask)) {
       continue;
     }
 
-    // 1. APLIKASIKAN ASSIGNMENT (FORWARD)
+    // 1. APPLY ASSIGNMENT (FORWARD)
     applyAssignment(currentSession, slot, state);
 
-    // 2. FORWARD CHECKING: Filter domain sesi tetangga yang terhubung graf konflik
+    // 2. FORWARD CHECKING: Filter domains of neighbor sessions connected in conflict graph
     const prunedDomains = pruneNeighborDomains(currentSession, slot, remainingSessions, domains);
 
-    // Jika pemangkasan tidak menghasilkan "Domain Empty" pada tetangga
+    // If pruning does not result in "Domain Empty" on neighbor
     if (prunedDomains !== null) {
       const result = solveBacktracking(
         remainingSessions,
@@ -273,8 +273,8 @@ function solveBacktracking(
     rollbackAssignment(currentSession, slot, state);
   }
 
-  // Jika semua kemungkinan slot gagal dan solver macet pada level ini:
-  // Masukkan sesi ini ke UNASSIGNED dan lanjutkan sisa sesi lainnya
+  // If all slot options fail and solver stuck at this level:
+  // Put this session into UNASSIGNED and continue with remaining sessions
   state.unassignedSessions.push(currentSession);
   return solveBacktracking(
     remainingSessions,
@@ -288,7 +288,7 @@ function solveBacktracking(
 }
 
 // ----------------------------------------------------------------------------
-// 8. FUNGSI VALIDASI BENTROK CEPAT (HARD CONSTRAINTS CHECK)
+// 8. FAST COLLISION VALIDATION FUNCTION (HARD CONSTRAINTS CHECK)
 // ----------------------------------------------------------------------------
 function isValidPlacement(
   session: Session,
@@ -302,27 +302,27 @@ function isValidPlacement(
   const sessionMask = createTimeMask(day, startTick, durationTicks);
   const roomMaskWithBuffer = createRoomReservationMask(day, startTick, durationTicks);
 
-  // Rule 1: Jendela Blackout Mutlak
+  // Rule 1: Absolute Blackout Window
   if ((sessionMask & blackoutMask) !== 0n) return false;
 
-  // Rule 2: Pemecahan SKS (Sibling tidak boleh di hari yang sama)
+  // Rule 2: SKS Splitting (Siblings not allowed on same day)
   if (session.siblingId && state.assignments.has(session.siblingId)) {
     const siblingPlacement = state.assignments.get(session.siblingId);
     if (siblingPlacement.day === day) return false;
   }
 
-  // Rule 3: Ruangan Fisik (termasuk jeda buffer 15 menit)
+  // Rule 3: Physical Room (including 15-minute buffer gap)
   const currentRoomMask = state.roomOccupancy.get(room.id) || 0n;
   if ((currentRoomMask & roomMaskWithBuffer) !== 0n) return false;
 
-  // Rule 4: Dosen Pengampu Bebas Bentrok
+  // Rule 4: Lecturer Free from Conflict
   const lecturerMask = state.lecturerOccupancy.get(session.lecturerId) || 0n;
   if ((lecturerMask & sessionMask) !== 0n) return false;
 
-  // Rule 5: KRS Individual Mahasiswa (0 Toleransi Bentrok)
+  // Rule 5: Individual Student KRS (0 Tolerance Conflict)
   for (const nim of session.enrolledNIMs) {
     const studentMask = state.studentOccupancy.get(nim) || 0n;
-    if ((studentMask & sessionMask) !== 0n) return false; // Bentrok jadwal mahasiswa!
+    if ((studentMask & sessionMask) !== 0n) return false; // Student schedule conflict!
   }
 
   return true;
@@ -335,16 +335,16 @@ function applyAssignment(session: Session, p: CandidatePlacement, state: SolverS
   const sessionMask = createTimeMask(p.day, p.startTick, p.durationTicks);
   const roomMaskWithBuffer = createRoomReservationMask(p.day, p.startTick, p.durationTicks);
 
-  // Pasang ke ruangan
+  // Attach to room
   state.roomOccupancy.set(p.room.id, state.roomOccupancy.get(p.room.id) | roomMaskWithBuffer);
 
-  // Pasang ke dosen
+  // Attach to lecturer
   state.lecturerOccupancy.set(
     session.lecturerId,
     state.lecturerOccupancy.get(session.lecturerId) | sessionMask,
   );
 
-  // Pasang ke setiap mahasiswa terdaftar di KRS
+  // Attach to each student registered in KRS
   for (const nim of session.enrolledNIMs) {
     state.studentOccupancy.set(nim, state.studentOccupancy.get(nim) | sessionMask);
   }
@@ -356,7 +356,7 @@ function rollbackAssignment(session: Session, p: CandidatePlacement, state: Solv
   const sessionMask = createTimeMask(p.day, p.startTick, p.durationTicks);
   const roomMaskWithBuffer = createRoomReservationMask(p.day, p.startTick, p.durationTicks);
 
-  // Bersihkan bitmask menggunakan bitwise XOR / AND NOT
+  // Clear bitmask using bitwise XOR / AND NOT
   state.roomOccupancy.set(p.room.id, state.roomOccupancy.get(p.room.id) & ~roomMaskWithBuffer);
   state.lecturerOccupancy.set(
     session.lecturerId,
@@ -373,16 +373,16 @@ function rollbackAssignment(session: Session, p: CandidatePlacement, state: Solv
 
 ---
 
-### Penjelasan Mekanisme Utama dalam Pseudo-Code:
+### Main Mechanism Explanation in Pseudo-Code:
 
-1. **Penjaminan Deterministik Mutlak (_Fixed Random Seed_):**
-   - Generator acak bawaan `Math.random()` diganti dengan fungsi **`Mulberry32`**.
-   - Jika urutan domain perlu di-_shuffle_ saat _tie-breaking_, fungsi pengocokan menggunakan seed statis. Ini memastikan jika Admin BAAK menekan tombol generate dengan seed yang sama, hasil output jadwal akan **100% konsisten bit per bit**.
-2. **Buffer Time 15 Menit Otomatis:**
-   - Diimplementasikan melalui `createRoomReservationMask(...)` yang menambahkan `BUFFER_TICKS` (3 tick = 15 menit) secara langsung ke bitmask ruangan. Dosen dan mahasiswa tidak terbebani buffer tersebut, tetapi ruangan terkunci aman dari jadwal berikutnya.
-3. **Pemberlakuan Invarian SKS Diskrit:**
-   - Modul `splitCourseSessions()` otomatis membelah mata kuliah 4 SKS menjadi dua sesi $2+2$ dan 5 SKS menjadi $3+2$.
-   - Melalui properti `siblingId`, validator menolak penempatan jika dua sesi dari matakuliah yang sama berada pada indeks `day` yang identik.
-4. **Proteksi _Deadlock_ & _Overconstrained_:**
-   - Batas `maxBacktracks` dipasang untuk mencegah _infinite backtracking loop_ saat ruangan kampus tidak mencukupi seluruh mata kuliah.
-   - Kelas yang gagal dijadwalkan langsung dialihkan ke `unassignedSessions` (masuk ke antrean _unassigned classes_ pada dashboard operator, sesuai _FR-SCHED-04_).
+1. **Absolute Determinism Guarantee (_Fixed Random Seed_):**
+   - Default random generator `Math.random()` replaced with function **`Mulberry32`**.
+   - If domain order needs to be _shuffled_ during _tie-breaking_, the shuffle function uses a static seed. This ensures if Admin BAAK presses generate with the same seed, schedule output will be **100% bit-for-bit consistent**.
+2. **Automatic 15-Minute Buffer Time:**
+   - Implemented via `createRoomReservationMask(...)` which adds `BUFFER_TICKS` (3 tick = 15 minutes) directly to room bitmask. Lecturers and students are not burdened by the buffer, but rooms are safely locked from the next schedule.
+3. **Discrete SKS Invariant Enforcement:**
+   - Module `splitCourseSessions()` automatically splits 4 SKS courses into two sessions $2+2$ and 5 SKS into $3+2$.
+   - Via `siblingId` property, validator rejects placement if two sessions of the same course are at identical `day` index.
+4. **_Deadlock_ & _Overconstrained_ Protection:**
+   - Limit `maxBacktracks` installed to prevent _infinite backtracking loop_ when campus rooms do not suffice for all courses.
+   - Classes that fail scheduling are directly moved to `unassignedSessions` (enter _unassigned classes_ queue on operator dashboard, per _FR-SCHED-04_).

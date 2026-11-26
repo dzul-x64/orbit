@@ -17,7 +17,7 @@ import { db } from "../db/index.ts";
 import { krsEntries } from "../db/schema/krs.ts";
 import { courses, lecturers, rooms, students } from "../db/schema/master.ts";
 
-// TypeBox tidak bundling format checker; daftarkan email sekali.
+// TypeBox doesn't bundle a format checker; register email once.
 if (!FormatRegistry.Has("email")) {
   FormatRegistry.Set(
     "email",
@@ -38,7 +38,7 @@ const REQUIRED_SHEETS = ["Ruangan", "Dosen", "Matakuliah_Kelas", "KRS_Mahasiswa"
 
 type SheetName = (typeof REQUIRED_SHEETS)[number];
 
-// Header yang tidak langsung cocok kunci skema (setelah normalisasi).
+// Headers that don't directly match schema keys (after normalization).
 const HEADER_ALIASES: Record<SheetName, Record<string, string>> = {
   Ruangan: {
     nama: "nama_ruang",
@@ -115,7 +115,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
           sheet: "-",
           row: 0,
           column: "-",
-          message: `Gagal membaca berkas spreadsheet: ${
+          message: `Failed to read spreadsheet file: ${
             error instanceof Error ? error.message : String(error)
           }`,
         },
@@ -131,7 +131,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
         sheet: name,
         row: 0,
         column: "-",
-        message: `Sheet "${name}" tidak ditemukan dalam berkas.`,
+        message: `Sheet "${name}" not found in file.`,
       })),
     };
   }
@@ -160,7 +160,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
         obj[schemaKey] = value;
       }
       coerceRow(sheet, obj);
-      validated.push({ obj, row: dataRow + 1 }); // header = baris 1
+      validated.push({ obj, row: dataRow + 1 }); // header = row 1
     }
 
     sheetsData.set(sheet, { rows: validated, keyToHeader });
@@ -194,7 +194,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
         sheet: "Ruangan",
         row,
         column: "kode_ruang",
-        message: `kode_ruang duplikat: ${kode}`,
+        message: `duplicate kode_ruang: ${kode}`,
       });
     }
     seenRoom.add(kode);
@@ -204,11 +204,16 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
     const nip = String(obj.nip ?? "");
     const email = String(obj.email ?? "");
     if (seenNip.has(nip)) {
-      allErrors.push({ sheet: "Dosen", row, column: "nip", message: `nip duplikat: ${nip}` });
+      allErrors.push({ sheet: "Dosen", row, column: "nip", message: `duplicate nip: ${nip}` });
     }
     seenNip.add(nip);
     if (seenEmail.has(email)) {
-      allErrors.push({ sheet: "Dosen", row, column: "email", message: `email duplikat: ${email}` });
+      allErrors.push({
+        sheet: "Dosen",
+        row,
+        column: "email",
+        message: `duplicate email: ${email}`,
+      });
     }
     seenEmail.add(email);
   }
@@ -220,7 +225,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
         sheet: "Matakuliah_Kelas",
         row,
         column: "kode_mk",
-        message: `kode_mk + nama_kelas duplikat: ${key}`,
+        message: `duplicate kode_mk + nama_kelas: ${key}`,
       });
     }
     seenCourse.add(key);
@@ -233,7 +238,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
         sheet: "KRS_Mahasiswa",
         row,
         column: "nim",
-        message: `nim duplikat: ${nim}`,
+        message: `duplicate nim: ${nim}`,
       });
     }
     seenNim.add(nim);
@@ -243,7 +248,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
         sheet: "KRS_Mahasiswa",
         row,
         column: "nim",
-        message: `KRS duplikat untuk nim ${nim} kelas ${sheetKey(obj.kode_mk, obj.nama_kelas)}`,
+        message: `Duplicate KRS for nim ${nim} class ${sheetKey(obj.kode_mk, obj.nama_kelas)}`,
       });
     }
     seenKrs.add(krsKey);
@@ -256,7 +261,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
         sheet: "Matakuliah_Kelas",
         row,
         column: "nip_dosen",
-        message: `nip_dosen tidak terdaftar di sheet Dosen: ${obj.nip_dosen}`,
+        message: `nip_dosen not registered in Dosen sheet: ${obj.nip_dosen}`,
       });
     }
   }
@@ -274,7 +279,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
         sheet: "KRS_Mahasiswa",
         row,
         column: "kode_mk",
-        message: `kode_mk + nama_kelas tidak ada di sheet Matakuliah_Kelas`,
+        message: `kode_mk + nama_kelas not found in Matakuliah_Kelas sheet`,
       });
     }
   }
@@ -306,7 +311,7 @@ export async function importBatchAtomic(filePath: string): Promise<ImportResult>
         sheet: "KRS_Mahasiswa",
         row: bucket[0]!.row,
         column: "kode_mk",
-        message: `Kelas ${key} melebihi kapasitas terbesar ruang tipe ${tipe ?? "-"}: ${bucket.length} mahasiswa > kapasitas ${maxCap}`,
+        message: `Class ${key} exceeds largest room capacity of type ${tipe ?? "-"}: ${bucket.length} students > capacity ${maxCap}`,
       });
     }
   }

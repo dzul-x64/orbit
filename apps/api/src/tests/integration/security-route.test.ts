@@ -1,3 +1,4 @@
+// @test:I18N-01
 // @test:FR-SCHED-13 @test:SEC-01
 import { afterEach, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";

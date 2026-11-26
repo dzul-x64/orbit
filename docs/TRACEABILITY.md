@@ -1,8 +1,8 @@
 # TRACEABILITY MATRIX — ORBIT
 
-Pemetaan 1:1 requirement → design → implementasi → tes. Divalidasi oleh `asep check`.
+Mapping 1:1 requirement → design → implementation → tests. Validated by `asep check`.
 
-| Requirement | Design (@design) | Implementasi (@impl) | Tes (@test) |
+| Requirement | Design (@design) | Implementation (@impl) | Tests (@test) |
 | :--- | :--- | :--- | :--- |
 | FR-SCHED-01 | TDD §1.5 | `apps/api/src/db/schema/master.ts` | `apps/api/tests/unit/preferences.test.ts` |
 | FR-SCHED-02 | TDD §1.5 | `apps/api/src/services/import.service.ts` | `apps/api/tests/integration/atomic-import.test.ts` |

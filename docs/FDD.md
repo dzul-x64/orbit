@@ -1,227 +1,227 @@
 # FRONTEND DESIGN DOCUMENT (FDD)
 ## ORBIT — Operational Rescheduling & Batch Instruction Timetabling
 
-| Atribut | Nilai |
+| Attribute | Value |
 |---|---|
-| Kode dokumen | `GL01-ORBIT-FDD-v1.0` |
-| Status | DESIGN BASELINE — keputusan eksplorasi disepakati; sinkronisasi teknis dan validasi empiris belum selesai |
-| Acuan | `PRD.md` v1.0; `TDD.md` v1.0; `tech stack.md` v1.0-PROD; keputusan eksplorasi frontend 01–08 |
-| Scope | MVP: Teknik Informatika, 10 ruangan; perluasan kampus mengikuti PRD |
-| Bahasa UI | Bahasa Indonesia baku, waktu WIB |
+| Document code | `GL01-ORBIT-FDD-v1.0` |
+| Status | DESIGN BASELINE — exploration decisions agreed; technical sync and empirical validation not yet completed |
+| Reference | `PRD.md` v1.0; `TDD.md` v1.0; `tech stack.md` v1.0-PROD; frontend exploration decisions 01–08 |
+| Scope | MVP: Computer Science, 10 rooms; campus expansion per PRD |
+| UI language | Standard Indonesian, WIB time |
 
-## 0. Kontrak dokumen
+## 0. Document contract
 
-FDD merupakan sumber utama spesifikasi pengalaman dan presentasi frontend. PRD memiliki otoritas aturan bisnis; TDD memiliki otoritas implementasi dan kontrak teknis; `tech stack.md` memiliki otoritas teknologi. Keputusan eksplorasi yang mengubah baseline PRD/TDD dicatat pada §11 dan **tidak dianggap sudah diimplementasikan**. Jika terdapat konflik, rekonsiliasi sebelum coding; jangan diam-diam mengubah aturan bisnis.
+FDD is the primary source of frontend experience and presentation specification. PRD has authority over business rules; TDD has authority over implementation and technical contracts; `tech stack.md` has authority over technology. Exploration decisions that change the PRD/TDD baseline are recorded in §11 and **are not considered implemented**. If there is a conflict, reconcile before coding; do not silently change business rules.
 
-- **BASELINE**: keputusan desain yang disepakati.
-- **CANDIDATE**: nilai token/target numerik yang disetujui sebagai rancangan awal, tetapi belum divalidasi.
-- **DEPENDENCY**: kontrak backend atau keputusan teknis yang diperlukan; keberadaannya pada kode belum diverifikasi.
-- **OUT OF SCOPE**: sengaja dikecualikan dari MVP.
+- **BASELINE**: agreed design decisions.
+- **CANDIDATE**: token values/numeric targets agreed as initial design, but not yet validated.
+- **DEPENDENCY**: required backend contract or technical decision; presence in code not yet verified.
+- **OUT OF SCOPE**: intentionally excluded from MVP.
 
-Seluruh spesifikasi berikut BASELINE kecuali dinyatakan lain. Contoh tampilan dan data bersifat ilustratif. Dokumen ini tidak mengklaim audit WCAG, usability, performa, atau integrasi telah lulus. Penamaan ID FDD dan struktur seksi adalah konvensi dokumentasi baru untuk memudahkan penelusuran, bukan persyaratan arsitektur tambahan.
+All following specifications are BASELINE unless stated otherwise. Display examples and data are illustrative. This document does not claim WCAG, usability, performance, or integration audits have passed. FDD ID naming and section structure are a new documentation convention to ease traceability, not an additional architecture requirement.
 
 ## 1. Human Design
 
 ### FDD-01 — Goal-oriented Hybrid Interface
 
-| Role | Tujuan | Entry point |
+| Role | Goal | Entry point |
 |---|---|---|
-| `BAAK` | Mengelola siklus penjadwalan | Beranda operasional |
-| `KAPRODI` | Meninjau dan mengambil keputusan | Pusat persetujuan |
-| `DOSEN` | Melihat dan mengatur jadwal mengajar | Kalender mengajar |
-| `MAHASISWA` | Memahami jadwal personal berdasarkan KRS | Kalender perkuliahan |
+| `BAAK` | Manage scheduling lifecycle | Operational home |
+| `KAPRODI` | Review and make decisions | Approval center |
+| `DOSEN` | View and manage teaching schedule | Teaching calendar |
+| `MAHASISWA` | Understand personal schedule based on KRS | Class calendar |
 
-Satu shared application shell, satu desain dasar komponen, dan komposisi workspace yang sesuai tujuan role. Setiap akun memiliki tepat satu role; role dideteksi otomatis dari akun. Tidak ada role switcher atau role picker. Autentikasi dan otorisasi akhir tetap berada pada server.
+One shared application shell, one base component design, and workspace composition suited to role goals. Each account has exactly one role; role is detected automatically from the account. No role switcher or role picker. Final authentication and authorization remain on the server.
 
 ### FDD-02 — Mobile First, Immersive
 
-Desain dimulai dari layar kecil untuk semua role, kemudian memperluas komposisi untuk tablet/desktop. Tidak sekadar mengecilkan desktop. Seluruh aktivitas esensial tersedia tanpa mouse atau drag-and-drop. Identitas Persona 5 × Orbit Planet bersifat immersive tetapi adaptif terhadap aktivitas: ekspresif pada landing/login/dashboard/navigasi, terkendali pada kalender, minimal pada formulir dan keputusan kritis. Dark mode only.
+Design starts from small screens for all roles, then expands composition for tablet/desktop. Not merely shrinking desktop. All essential activities are available without mouse or drag-and-drop. Persona 5 × Orbit Planet identity is immersive but adaptive to activity: expressive on landing/login/dashboard/navigation, controlled on calendar, minimal on forms and critical decisions. Dark mode only.
 
 ## 2. Information Architecture
 
-### FDD-03 — Sitemap dan navigasi
+### FDD-03 — Sitemap and navigation
 
-| Role | Navigasi utama (mobile) | Subfitur |
+| Role | Main navigation (mobile) | Subfeatures |
 |---|---|---|
-| BAAK | Beranda | Lifecycle, kesiapan, pekerjaan tertunda |
-| | Data | Entitas master, impor, blackout |
-| | Jadwal | Generator, editor, UNASSIGNED, pengajuan, kalender |
-| | Lainnya | Override darurat, audit log, profil |
-| Kaprodi | Persetujuan | Jadwal master, reschedule, swap |
-| | Jadwal | Kalender inspeksi dan filter |
-| | Statistik | Keterisian ruangan, beban mengajar, distribusi |
-| | Lainnya | Riwayat keputusan, profil |
-| Dosen | Jadwal | Kalender mengajar, aksi kontekstual |
-| | Pengajuan | Aktif, masuk, riwayat |
-| | Preferensi | Ketidaktersediaan mengajar |
-| | Lainnya | Ekspor kontekstual, profil |
-| Mahasiswa | Jadwal | Kalender personal dan agenda |
-| | Perubahan | Riwayat perubahan jadwal |
-| | Lainnya | Ekspor kontekstual, profil |
+| BAAK | Home | Lifecycle, readiness, pending work |
+| | Data | Master entities, import, blackout |
+| | Schedule | Generator, editor, UNASSIGNED, requests, calendar |
+| | Other | Emergency override, audit log, profile |
+| Kaprodi | Approval | Master schedule, reschedule, swap |
+| | Schedule | Inspection calendar and filter |
+| | Statistics | Room occupancy, teaching load, distribution |
+| | Other | Decision history, profile |
+| Dosen | Schedule | Teaching calendar, contextual actions |
+| | Requests | Active, inbox, history |
+| | Preferences | Teaching unavailability |
+| | Other | Contextual export, profile |
+| Mahasiswa | Schedule | Personal calendar and agenda |
+| | Changes | Schedule change history |
+| | Other | Contextual export, profile |
 
-Shared shell: header (identitas, konteks halaman), notification center, profile, connectivity indicator, navigasi dan main workspace. Mobile menggunakan bottom bar untuk aktivitas primer dan drawer/menu Lainnya untuk sekunder; layar besar beradaptasi menjadi sidebar. Header dapat menyusut ketika scroll; bottom bar tetap terlihat dalam aktivitas normal dan boleh disembunyikan pada mode fokus. Kontrol kembali/selesai dan fokus keyboard tetap tersedia.
+Shared shell: header (identity, page context), notification center, profile, connectivity indicator, navigation and main workspace. Mobile uses bottom bar for primary activities and drawer/menu Other for secondary; large screens adapt to sidebar. Header can shrink on scroll; bottom bar remains visible during normal activity and may be hidden in focus mode. Back/done control and keyboard focus remain available.
 
-Semester aktif ditampilkan pada konteks administratif yang membutuhkannya; minggu kalender merupakan konteks lokal. Landing page publik menjadi entry point untuk pengguna yang belum terautentikasi; pengguna terautentikasi dapat langsung menuju workspace. Deep link wajib melalui pemeriksaan sesi dan izin.
+Active semester is displayed on administrative context that needs it; calendar week is local context. Public landing page is entry point for unauthenticated users; authenticated users can go directly to workspace. Deep link must pass session and permission checks.
 
 ### FDD-04 — Progressive Disclosure
 
-Informasi primer selalu tampak, sekunder muncul sesuai konteks, detail melalui Adaptive Panel (bottom sheet di mobile, side panel di layar besar). Full page untuk pekerjaan kompleks; dialog untuk keputusan singkat atau kritis. Density adaptif: compact, default, expanded. Tidak semua fitur membutuhkan halaman mandiri.
+Primary information is always visible, secondary appears according to context, details via Adaptive Panel (bottom sheet on mobile, side panel on large screens). Full page for complex work; dialog for short or critical decisions. Adaptive density: compact, default, expanded. Not all features need a standalone page.
 
-CourseCard ringkas: nama mata kuliah, waktu, ruangan, kelas. Detail dapat menambahkan kode MK, SKS, jenis, pertemuan, dosen, status dan aksi sesuai role. Informasi pribadi peserta tidak diberikan kepada role yang tidak berwenang.
+Compact CourseCard: course name, time, room, class. Details can add course code, credits, type, meeting, lecturer, status and actions per role. Participant personal information is not provided to unauthorized roles.
 
 ### FDD-05 — State persistence
 
-| State | Penyimpanan/perilaku |
+| State | Storage/behavior |
 |---|---|
-| Notifikasi dan read state | Database, lintas sesi |
-| Mode kalender, density, motion, ambience | Database, preferensi akun lintas perangkat |
-| Minggu/hari dan filter kalender | Session persistence |
-| Input belum dikirim, perubahan editor lokal | Pertahankan selama sesi, secara aman dan terisolasi per akun |
+| Notifications and read state | Database, across sessions |
+| Calendar mode, density, motion, ambience | Database, cross-device account preferences |
+| Week/day and calendar filters | Session persistence |
+| Unsent input, local editor changes | Retain during session, securely and isolated per account |
 | Hover, focus, drag position, loading, panel | Reactive state |
-| Jadwal, tiket, hak akses | Server sebagai sumber kebenaran; sinkronisasi ulang |
+| Schedule, tickets, access rights | Server as source of truth; resync |
 
-Jangan mencampur state lokal dengan hasil commit. Jika sesi berakhir, data privat tidak boleh terlihat oleh akun lain; mekanisme aman mempertahankan input saat reautentikasi perlu ditentukan TDD. System reduced-motion mengalahkan preferensi animasi akun.
+Do not mix local state with commit results. If session ends, private data must not be visible to other accounts; secure mechanism to retain input during reauthentication must be specified by TDD. System reduced-motion overrides account animation preferences.
 
 ## 3. Activity Design
 
-### FDD-06 — Hybrid Interaction dan Adaptive Workflow
+### FDD-06 — Hybrid Interaction and Adaptive Workflow
 
-| Aktivitas | Interaksi mobile | Interaksi layar besar | Workflow |
+| Activity | Mobile interaction | Large-screen interaction | Workflow |
 |---|---|---|---|
-| Penempatan kelas | Pilih kelas → pilih slot → tinjau | Drag-drop + guided | Guided/progressive |
-| Preferensi | Pilih hari dan rentang waktu | Drag selection + range picker | Form sederhana |
+| Class placement | Select class → select slot → review | Drag-drop + guided | Guided/progressive |
+| Preferences | Select day and time range | Drag selection + range picker | Simple form |
 | Reschedule | Guided slot picker | Guided list/calendar | Progressive |
 | Direct swap | Guided selection/comparison | Guided selection/comparison | Progressive |
-| Approval | Action buttons | Action buttons | Review → keputusan |
-| Impor | Pilih berkas, validasi, tinjau | Sama | Sequential jika prasyarat ketat |
+| Approval | Action buttons | Action buttons | Review → decision |
+| Import | Select file, validate, review | Same | Sequential if strict prerequisites |
 
-Single-page form untuk aktivitas sederhana; progressive disclosure untuk langkah saling bergantung; wizard jika prasyarat wajib berurutan. Perubahan langkah sebelumnya membatalkan hasil turunan yang sudah tidak valid.
+Single-page form for simple activities; progressive disclosure for interdependent steps; wizard if prerequisites must be sequential. Changes to previous steps invalidate derived results that are no longer valid.
 
 ### FDD-07 — Context-dependent Commit
 
-| Aktivitas | Model |
+| Activity | Model |
 |---|---|
-| Filter/navigasi, pengaturan tampilan | Immediate |
-| Preferensi dosen, pengajuan, approval | Explicit |
-| Penyuntingan banyak sesi BAAK | Staged, batch commit atomik |
-| Emergency override dan publikasi | Explicit + konfirmasi konsekuensi |
+| Filter/navigation, display settings | Immediate |
+| Lecturer preferences, requests, approval | Explicit |
+| BAAK multi-session editing | Staged, atomic batch commit |
+| Emergency override and publication | Explicit + consequence confirmation |
 
-Editor memiliki command history lokal untuk undo/redo perubahan belum tersimpan. Setelah commit, perubahan bukan lagi undo lokal; tindakan koreksi adalah transaksi baru yang divalidasi. Saat meninggalkan pekerjaan dengan state dirty, berikan pilihan kembali, buang perubahan, atau simpan jika valid. Hindari dialog konfirmasi untuk tindakan rutin tanpa dampak.
+Editor has local command history for undo/redo of unsaved changes. After commit, changes are no longer locally undoable; corrective action is a new validated transaction. When leaving work with dirty state, offer return, discard changes, or save if valid. Avoid confirmation dialogs for routine actions without impact.
 
 ### FDD-08 — Productivity and Error Prevention
 
-- Contextual actions: mulai reschedule/swap dari sesi, akses detail konflik langsung dari slot, ekspor dari kalender.
-- Intelligent defaults: minggu/hari aktif saat masuk (kecuali konteks sesi tersimpan); sesi terpilih; durasi asli terkunci; rekomendasi valid terdekat kronologis; semester aktif pada ekspor.
-- Search/filter/sort per workspace, bukan global search. Filter sesuai entitas dan hak akses; kosongkan filter secara eksplisit.
-- Batch untuk impor, edit penempatan, rentang blackout dan preferensi. Approval serta override ditinjau individual pada MVP.
-- Validasi tiga lapisan: pembatasan opsi yang tidak valid → validasi kontekstual lokal → validasi server saat commit. Opsi invalid yang tetap relevan ditampilkan nonaktif dengan alasan; daftar rekomendasi hanya memuat kandidat valid.
-- Tindakan risiko rendah langsung, draf dapat undo, pengajuan/approval memakai ringkasan, publikasi/override memakai konfirmasi eksplisit. Hindari confirmation fatigue.
+- Contextual actions: start reschedule/swap from session, access conflict details directly from slot, export from calendar.
+- Intelligent defaults: active week/day on login (except saved session context); selected session; original duration locked; nearest valid recommendation chronologically; active semester on export.
+- Search/filter/sort per workspace, not global search. Filter per entity and access rights; clear filters explicitly.
+- Batch for import, placement edit, blackout range and preferences. Approval and override reviewed individually on MVP.
+- Three-layer validation: invalid option restriction → local contextual validation → server validation at commit. Invalid but still relevant options are shown disabled with reason; recommendation list contains only valid candidates.
+- Low-risk actions immediate, drafts can be undone, requests/approval use summary, publication/override use explicit confirmation. Avoid confirmation fatigue.
 
 ## 4. System Design
 
 ### FDD-09 — Feedback Protocol
 
-| Kategori | Contoh | Representasi |
+| Category | Example | Representation |
 |---|---|---|
-| Informational | Jadwal diperbarui | Info, label, toast |
-| Processing | Mencari slot | Spinner/progress + teks |
-| Success | Pengajuan terkirim | Konfirmasi singkat |
-| Warning | 3 sesi belum dialokasikan | Banner/indikator kontekstual |
-| Error | Slot bentrok | Pesan sebab, konsekuensi, pemulihan |
+| Informational | Schedule updated | Info, label, toast |
+| Processing | Finding slot | Spinner/progress + text |
+| Success | Request submitted | Short confirmation |
+| Warning | 3 sessions unallocated | Banner/contextual indicator |
+| Error | Slot conflict | Message: cause, consequence, recovery |
 
-Adaptive Feedback Granularity: L0 simbol familier dengan nama aksesibel; L1 label; L2 kalimat; L3 sebab dan konsekuensi; L4 laporan terstruktur. Pilih kedalaman berdasarkan kompleksitas dan dampak, detail tambahan melalui progressive disclosure. Tiga kanal notifikasi saling melengkapi: transient toast, persistent Notification Center, contextual marker pada objek. Jangan menggunakan toast sebagai satu-satunya sumber kesalahan penting.
+Adaptive Feedback Granularity: L0 familiar symbol with accessible name; L1 label; L2 sentence; L3 cause and consequence; L4 structured report. Choose depth based on complexity and impact, additional details via progressive disclosure. Three notification channels complement each other: transient toast, persistent Notification Center, contextual marker on object. Do not use toast as the sole source of important errors.
 
 ### FDD-10 — Responsiveness Protocol
 
-CANDIDATE — target respons awal ≤100 ms; pada 100–1.000 ms gunakan micro-feedback bila perlu, 1–10 detik indikator loading, >10 detik status pekerjaan atau progres. Ambang bukan jaminan performa.
+CANDIDATE — initial response target ≤100 ms; at 100–1,000 ms use micro-feedback if needed, 1–10 seconds loading indicator, >10 seconds job status or progress. Threshold is not a performance guarantee.
 
-Spinner untuk pekerjaan singkat; skeleton untuk struktur halaman; indeterminate ketika progres tidak diketahui; determinate hanya jika progres nyata dapat dihitung; background task untuk pekerjaan panjang yang tidak perlu memblokir workspace. Solver dapat memakai orbital loading dan tahapan aktual bila telemetry tersedia; jangan mengarang persentase atau status. Selama commit, cegah double-submission, tetapi jaga navigasi/pemulihan yang aman.
+Spinner for short work; skeleton for page structure; indeterminate when progress unknown; determinate only if real progress can be computed; background task for long work that need not block workspace. Solver may use orbital loading and actual stages if telemetry available; do not fabricate percentages or status. During commit, prevent double-submission, but keep safe navigation/recovery.
 
 ### FDD-11 — Predictability and Recoverability
 
-Behavioral Consistency, State Visibility, Consequence Preview, Temporal Transparency. Seluruh tanggal/waktu ditampilkan dalam WIB, preview menjelaskan before/after, cakupan minggu, dampak, status jadwal lama dan deadline yang relevan. Sisa waktu berdasarkan deadline server, bukan jam klien sebagai otoritas.
+Behavioral Consistency, State Visibility, Consequence Preview, Temporal Transparency. All dates/times displayed in WIB, preview explains before/after, week coverage, impact, old schedule status and relevant deadlines. Time remaining based on server deadline, not client clock as authority.
 
 Recovery: Detect → Preserve → Explain → Recover → Verify.
 
-| Kondisi | Expected behavior |
+| Condition | Expected behavior |
 |---|---|
-| Validasi input | Pertahankan input; tunjukkan field dan penyebab |
-| HTTP 409 (version conflict) | Ambil data terbaru, pertahankan intent, tinjau perbedaan, validasi ulang, konfirmasi |
-| HTTP 409 (idempotency mismatch) | Jangan retry payload berbeda dengan key lama; jelaskan konflik dan rekonsiliasi |
-| HTTP 401 | Refresh atau autentikasi ulang; pulihkan draf secara aman |
-| HTTP 403 | Jelaskan batas akses/status, blokir aksi |
-| HTTP 500 / timeout | Jika hasil commit tidak pasti, verifikasi dahulu; retry operasi yang sama dengan idempotency key yang sama dan payload identik sesuai kontrak |
-| SSE putus | Data terakhir dapat dibaca dengan penanda stale; reconnect lalu snapshot terbaru sebelum status synced |
-| SSE duplikat/terlambat | Dedup/version checking; jangan mundurkan snapshot |
-| Impor gagal | Laporkan sheet/baris/kolom dan 0 data baru tersimpan |
-| Solver parsial | Tampilkan UNASSIGNED, bukan pesan solver gagal total |
-| Tiket kedaluwarsa saat review | Sinkronisasi, blokir approval, tampilkan hasil aktual |
-| Preferensi terkunci saat edit | Pertahankan input sementara, blokir commit |
-| Ekspor bersamaan dengan perubahan | Snapshot server konsisten |
+| Input validation | Retain input; show field and cause |
+| HTTP 409 (version conflict) | Fetch latest data, retain intent, review differences, revalidate, confirm |
+| HTTP 409 (idempotency mismatch) | Do not retry different payload with old key; explain conflict and reconciliation |
+| HTTP 401 | Refresh or reauthenticate; safely restore draft |
+| HTTP 403 | Explain access limit/status, block action |
+| HTTP 500 / timeout | If commit result uncertain, verify first; retry same operation with same idempotency key and identical payload per contract |
+| SSE disconnected | Last data readable with stale marker; reconnect then latest snapshot before synced status |
+| SSE duplicate/late | Dedup/version check; do not roll back snapshot |
+| Import failed | Report sheet/row/column and 0 new data saved |
+| Partial solver | Show UNASSIGNED, not total solver failure message |
+| Ticket expired at review | Sync, block approval, show current result |
+| Preferences locked during edit | Retain temporary input, block commit |
+| Export concurrent with changes | Consistent server snapshot |
 
-Mutasi memerlukan server aktual, validasi otorisasi, versi dan constraint. Tidak ada offline mutation queue. Status koneksi SSE berbeda dari status keberhasilan request HTTP.
+Mutation requires current server, authorization validation, version and constraints. No offline mutation queue. SSE connection status differs from HTTP request success status.
 
 ## 5. Visual Design System
 
 ### FDD-12 — Visual language
 
-Dual Visual Language: angular untuk aktivitas, instruksi, navigasi dan kontrol; orbital untuk waktu, ruang, progres dan atmosfer. Gunakan inspirasi visual, bukan menyalin aset Persona 5. Mixed Geometry: button utama, navigasi dan dashboard card angular; input dan event kalender rectangular; avatar dan progress circular/orbital; panel angular ringan; status circular. Adaptive Composition: asimetris untuk landing, login dan dashboard, terstruktur untuk kalender, data, form dan approval. Layered + Atmospheric depth; flat untuk data padat.
+Dual Visual Language: angular for activities, instructions, navigation and controls; orbital for time, space, progress and atmosphere. Use visual inspiration, not copying Persona 5 assets. Mixed Geometry: primary button, navigation and dashboard card angular; input and calendar event rectangular; avatar and progress circular/orbital; light angular panel; circular status. Adaptive Composition: asymmetric for landing, login and dashboard, structured for calendar, data, form and approval. Layered + Atmospheric depth; flat for dense data.
 
 Atmospheric Layering:
 
 ```text
-L4  Interactive content   Informasi dan kontrol
+L4  Interactive content   Information and controls
 L3  Functional surface    Panel, card, table
 L2  Orbital elements       Planet, rings, glow
-L1  Starfield             Tekstur
-L0  Deep space            Latar
+L1  Starfield             Texture
+L0  Deep space            Background
 ```
 
-Lapisan dekoratif tidak menangkap pointer/focus dan tersembunyi dari teknologi asistif. Glow/parallax tidak boleh menutupi teks, menggeser tata letak, atau mengurangi performa; dekorasi berkelanjutan dapat dihentikan.
+Decorative layers do not capture pointer/focus and are hidden from assistive technology. Glow/parallax must not cover text, shift layout, or reduce performance; continuous decoration can be stopped.
 
 ### FDD-13 — Color tokens
 
-Brand tetap sesuai TDD §1 dan tech stack §11:
+Brand remains per TDD §1 and tech stack §11:
 
-| Token | HEX | Makna |
+| Token | HEX | Meaning |
 |---|---|---|
 | `orbit.gold` | `#C0A146` | Primary brand |
 | `orbit.ink` | `#1F1A17` | Foundation |
 | `orbit.red` | `#DA251C` | Accent brand |
 
-Semantic aliases terpisah (CANDIDATE untuk nilai tambahan; uji kontras seluruh pasangan foreground/background sebelum release):
+Separate semantic aliases (CANDIDATE for additional values; test contrast of all foreground/background pairs before release):
 
-| Token | Nilai awal | Makna |
+| Token | Initial value | Meaning |
 |---|---|---|
-| `brand.primary` | orbit.gold | Aksi/identitas |
-| `brand.secondary` | orbit.ink | Dasar |
-| `brand.accent` | orbit.red | Aksen dekoratif |
-| `feedback.success` | `#34D399` | Berhasil |
-| `feedback.warning` | `#FBBF24` | Perhatian |
-| `feedback.danger` | `#F87171` | Kesalahan |
-| `feedback.info` | `#60A5FA` | Informasi |
-| `calendar.available` | `#34D399` | Slot tersedia (mode pemilihan) |
-| `calendar.occupied` | orbit.gold | Terjadwal |
-| `calendar.softLocked` | `#FBBF24` | Terkunci oleh tiket |
-| `calendar.blackout` | `#78716C` | Tidak dapat digunakan |
-| `calendar.clashDanger` | `#F87171` | Constraint dilanggar |
+| `brand.primary` | orbit.gold | Action/identity |
+| `brand.secondary` | orbit.ink | Base |
+| `brand.accent` | orbit.red | Decorative accent |
+| `feedback.success` | `#34D399` | Success |
+| `feedback.warning` | `#FBBF24` | Attention |
+| `feedback.danger` | `#F87171` | Error |
+| `feedback.info` | `#60A5FA` | Information |
+| `calendar.available` | `#34D399` | Available slot (selection mode) |
+| `calendar.occupied` | orbit.gold | Scheduled |
+| `calendar.softLocked` | `#FBBF24` | Locked by ticket |
+| `calendar.blackout` | `#78716C` | Not usable |
+| `calendar.clashDanger` | `#F87171` | Constraint violated |
 
-Surface tokens: `surface.background`, `surface.elevated`, `surface.overlay`; prototipe menggunakan #171411/#1F1A17/#302922 sebagai contoh, bukan nilai final semua layer. Gunakan teks gelap di atas gold bila diperlukan kontras; jangan otomatis menggunakan putih seperti contoh recipe lama. Gold dan amber harus dapat dibedakan melalui label/ikon/pola; red brand tidak otomatis berarti error. Kalender, focus, disabled, hover, pressed dan selected membutuhkan verifikasi kontras. Nilai token tambahan dan pasangan warna belum tersertifikasi WCAG.
+Surface tokens: `surface.background`, `surface.elevated`, `surface.overlay`; prototype uses #171411/#1F1A17/#302922 as examples, not final values for all layers. Use dark text over gold when contrast needed; do not automatically use white like old recipe example. Gold and amber must be distinguishable via label/icon/pattern; red brand does not automatically mean error. Calendar, focus, disabled, hover, pressed and selected require contrast verification. Additional token values and color pairs are not WCAG certified.
 
-### FDD-14 — Spacing dan layout
+### FDD-14 — Spacing and layout
 
-CANDIDATE: skala 4px-based semantic spacing.
+CANDIDATE: 4px-based semantic spacing scale.
 
-| Token | px | Fungsi |
+| Token | px | Function |
 |---|---:|---|
-| 2XS | 4 | Hubungan erat |
-| XS | 8 | Ikon–label |
-| SM | 12 | Elemen internal |
-| MD | 16 | Padding standar |
-| LG | 24 | Antarkomponen |
-| XL | 32 | Antarkelompok |
-| 2XL | 48 | Antarseksi |
-| 3XL | 64 | Area utama |
+| 2XS | 4 | Close relationship |
+| XS | 8 | Icon–label |
+| SM | 12 | Internal element |
+| MD | 16 | Standard padding |
+| LG | 24 | Between components |
+| XL | 32 | Between groups |
+| 2XL | 48 | Between sections |
+| 3XL | 64 | Main area |
 
 | Breakpoint | Minimum | Grid |
 |---|---:|---:|
@@ -231,13 +231,13 @@ CANDIDATE: skala 4px-based semantic spacing.
 | Large | 1024px | 12 |
 | XL | 1440px | 12 |
 
-Responsive Grid + Container Queries: media query mengatur shell; container query mengatur komposisi internal. Tidak perlu memaksakan grid pada tiap komponen. Gunakan ruang yang tersedia dan dukung orientasi/reflow.
+Responsive Grid + Container Queries: media query sets shell; container query sets internal composition. No need to force grid on every component. Use available space and support orientation/reflow.
 
 ### FDD-15 — Functional Typography
 
-Oxanium self-hosted untuk identitas, heading/label terstruktur dan angka; Inter self-hosted untuk body, teks panjang Indonesia dan label fungsional yang membutuhkan keterbacaan. WOFF2/subset jika memungkinkan; heading fluid, body stabil dan mendukung pembesaran.
+Oxanium self-hosted for identity, structured headings/labels and numbers; Inter self-hosted for body, long Indonesian text and functional labels requiring readability. WOFF2/subset if possible; fluid heading, stable body supporting text scaling.
 
-| Peran | Ukuran awal (px) | Weight |
+| Role | Initial size (px) | Weight |
 |---|---:|---:|
 | Display | 40 | 700 |
 | H1 | 32 | 700 |
@@ -247,43 +247,43 @@ Oxanium self-hosted untuk identitas, heading/label terstruktur dan angka; Inter 
 | Label | 14 | 500 |
 | Caption | 12 | 400 |
 
-CANDIDATE: skala awal; gunakan satuan relatif dalam implementasi agar zoom/text scaling berfungsi. Kapital penuh terbatas pada heading pendek/identitas, tidak pada paragraf. Hierarki visual tidak menggantikan heading HTML semantik.
+CANDIDATE: initial scale; use relative units in implementation so zoom/text scaling works. Full caps limited to short headings/identity, not paragraphs. Visual hierarchy does not replace semantic HTML headings.
 
 ### FDD-16 — Iconography & motion
 
-Hybrid Iconography: Lucide/outline untuk navigasi dan aksi, filled atau highlighted outline untuk aktif, simbol semantik standar untuk feedback, custom angular/orbital hanya untuk identitas. Library harus kompatibel SolidJS; seleksi final belum diaudit.
+Hybrid Iconography: Lucide/outline for navigation and actions, filled or highlighted outline for active, standard semantic symbols for feedback, custom angular/orbital only for identity. Library must be SolidJS-compatible; final selection not yet audited.
 
-| Motion token (CANDIDATE) | Durasi | Pemakaian |
+| Motion token (CANDIDATE) | Duration | Usage |
 |---|---:|---|
-| Instant | 0ms | Presisi |
+| Instant | 0ms | Precision |
 | Fast | 100ms | Press |
 | Normal | 200ms | Focus/selection/hover |
 | Moderate | 300ms | Panel/dialog/drawer |
-| Slow | 450ms | Transisi halaman |
-| Ambient | 2–30 detik | Atmosfer nonblokir |
+| Slow | 450ms | Page transition |
+| Ambient | 2–30 s | Non-blocking atmosphere |
 
-Semantic Motion + Adaptive Motion Intensity: directional slide untuk navigasi; highlight/scale ringan untuk selection; orbital rotation untuk processing; brief emphasis untuk success; static emphasis untuk error; position tracking untuk drag; subtle transition untuk data update. Animasi CSS transform/opacity; reduced-motion wajib; gerak dekoratif dapat dimatikan. Jangan menghambat interaksi hingga animasi selesai.
+Semantic Motion + Adaptive Motion Intensity: directional slide for navigation; light highlight/scale for selection; orbital rotation for processing; brief emphasis for success; static emphasis for error; position tracking for drag; subtle transition for data update. CSS transform/opacity animation; reduced-motion required; decorative motion can be disabled. Do not block interaction until animation completes.
 
 ## 6. Component System
 
 ### FDD-17 — Architecture and anatomy
 
-Headless primitives + custom domain components. Primitives native/headless untuk dialog, select, dropdown, keyboard navigation dan focus management. Styling Panda CSS type-safe `cva`. Jangan membangun ulang perilaku standar tanpa kebutuhan. Pemilihan library headless belum ditetapkan.
+Headless primitives + custom domain components. Native/headless primitives for dialog, select, dropdown, keyboard navigation and focus management. Styling type-safe Panda CSS `cva`. Do not rebuild standard behavior without need. Headless library selection not yet determined.
 
-Shared core, specialized composition: `TimeGrid`, `CourseCard`, `SlotPicker`, `ScheduleComparison`, `TicketCard`, `ConflictReport`, `DataTable`, `AdaptivePanel` digunakan ulang sesuai akses. Hindari duplikasi empat kalender maupun satu mega-component yang dipenuhi percabangan role.
+Shared core, specialized composition: `TimeGrid`, `CourseCard`, `SlotPicker`, `ScheduleComparison`, `TicketCard`, `ConflictReport`, `DataTable`, `AdaptivePanel` reused per access. Avoid duplicating four calendars or one mega-component filled with role branching.
 
-Composable Anatomy: temporal context, primary identity, metadata, location, domain state, contextual actions. Hanya bagian yang dibutuhkan ditampilkan. Dimensi varian independen (density, size, intent, state, domain); jangan menambahkan kombinasi yang tidak digunakan.
+Composable Anatomy: temporal context, primary identity, metadata, location, domain state, contextual actions. Only needed parts are displayed. Independent variant dimensions (density, size, intent, state, domain); do not add unused combinations.
 
-| State dimension | Contoh |
+| State dimension | Example |
 |---|---|
 | Interaction | hover, focus, pressed, selected |
 | Operational | idle, loading, disabled, error |
 | Domain | available, occupied, softLocked, blackout, clashDanger |
 | Synchronization | synced, dirty, stale, conflict |
 
-Orthogonal State Model: state dapat hidup bersamaan; contoh occupied + selected + dirty. Gunakan indikator berbeda, bukan satu enum gabungan. Izin dan validity tidak diturunkan hanya dari warna atau visual state.
+Orthogonal State Model: states can coexist; example occupied + selected + dirty. Use different indicators, not one combined enum. Permissions and validity are not derived solely from color or visual state.
 
-| Kategori | Inventory awal |
+| Category | Initial inventory |
 |---|---|
 | Input | Button, TextField, Select, Checkbox, DatePicker, FileUpload |
 | Navigation | AppHeader, BottomBar, Sidebar, Drawer, Tabs |
@@ -292,40 +292,40 @@ Orthogonal State Model: state dapat hidup bersamaan; contoh occupied + selected 
 | Feedback | Toast, Banner, Skeleton, Progress, EmptyState, ErrorState |
 | Domain | TimeGrid, CourseCard, SlotPicker, UnassignedTray, TicketCard, ConflictReport, SemesterNavigator, ScheduleComparison |
 
-Inventory requirement-driven, bukan target jumlah komponen. Folder existing mengacu pada tech stack §5, §8: `domain/`, `services/`, `infrastructure/`, `presentation/`. FDD tidak mengganti clean architecture 4-ring. Domain dan service matematika independen UI; API/SSE/storage pada infrastructure; views, components dan recipes pada presentation.
+Inventory is requirement-driven, not a component count target. Existing folders refer to tech stack §5, §8: `domain/`, `services/`, `infrastructure/`, `presentation/`. FDD does not replace clean architecture 4-ring. Domain and service math independent of UI; API/SSE/storage on infrastructure; views, components and recipes on presentation.
 
 ## 7. Calendar and Domain Interaction
 
 ### FDD-18 — TimeGrid contract
 
-PRD §3: Senin–Jumat, 07.00–18.00 WIB; resolusi 5 menit (132 tick per hari, 660 per minggu); 1 SKS teori 50 menit, 1 SKS praktikum 170 menit; buffer ruang 15 menit (bukan buffer mahasiswa/dosen); blackout Senin–Kamis 12.00–13.00, Jumat 11.30–13.30 serta blackout GKU; split dan sibling mengikuti PRD; seluruh constraint harus terpenuhi.
+PRD §3: Monday–Friday, 07.00–18.00 WIB; 5-minute resolution (132 ticks per day, 660 per week); 1 theory SKS 50 minutes, 1 practicum SKS 170 minutes; room buffer 15 minutes (not student/lecturer buffer); blackout Mon–Thu 12.00–13.00, Fri 11.30–13.30 and GKU blackout; split and sibling per PRD; all constraints must be met.
 
-| Layer | Resolusi |
+| Layer | Resolution |
 |---|---|
-| Computational | 5 menit, bitmask |
-| Visual | Garis per jam sebagai default |
-| Interaction | Snap 5 menit; input alternatif waktu presisi |
-| Information | Label jam awal–akhir aktual |
+| Computational | 5 minutes, bitmask |
+| Visual | Hour lines as default |
+| Interaction | Snap 5 minutes; alternative time precision input |
+| Information | Actual start–end time label |
 
-Gunakan CSS Grid/time-coordinate math; tinggi event mengikuti durasi, bukan 44px per tick. Tap target ≥44×44 CSS px pada kontrol interaktif; event kecil harus dapat diakses melalui alternatif yang memadai tanpa mendistorsi data waktu. Render event dan garis, bukan semua tick sebagai DOM interaktif. Mobile default harian, tablet/desktop mingguan; Agenda alternatif semua perangkat. Navigasi 16 minggu untuk kalender terbit; draf master merupakan pola mingguan, bukan perubahan satu instance. Filter admin/Kaprodi mencakup ruangan, dosen, semester, kelas. Untuk penempatan yang melibatkan ruang, konteks ruang target harus eksplisit.
+Use CSS Grid/time-coordinate math; event height follows duration, not 44px per tick. Tap target ≥44×44 CSS px on interactive controls; small events must be accessible via adequate alternative without distorting time data. Render events and lines, not every tick as interactive DOM. Mobile default daily, tablet/desktop weekly; Agenda alternative for all devices. 16-week navigation for published calendar; master draft is weekly pattern, not single-instance change. Admin/Kaprodi filter covers rooms, lecturers, semester, classes. For placement involving a room, target room context must be explicit.
 
-Client clash sensor mengevaluasi slot tanpa round-trip jaringan. Warna hijau/merah disertai alasan dan simbol; drop invalid diblokir. Server memvalidasi ulang saat penyimpanan, termasuk perubahan batch dan seluruh hard constraint. Data stale tidak boleh dianggap terverifikasi. Identitas NIM yang diperlukan untuk laporan konflik hanya diungkap sesuai kewenangan dan kebutuhan; jangan mendistribusikan KRS individu secara berlebihan.
+Client clash sensor evaluates slots without network round-trip. Green/red colors accompanied by reason and symbol; invalid drop blocked. Server revalidates at storage, including batch changes and all hard constraints. Stale data must not be considered verified. NIM identity needed for conflict reports is only disclosed per authority and need; do not over-distribute individual KRS.
 
-### FDD-19 — Domain lifecycle dan gates
+### FDD-19 — Domain lifecycle and gates
 
 ```mermaid
 flowchart TD
   D[DRAFT] --> G[GENERATING]
-  G -->|Parsial| U[UNASSIGNED_PENDING]
-  G -->|Lengkap dan valid| R[DRAFT_READY]
-  U -->|Semua sesi teralokasi dan valid| R
+  G -->|Partial| U[UNASSIGNED_PENDING]
+  G -->|Complete and valid| R[DRAFT_READY]
+  U -->|All sessions allocated and valid| R
   R -->|Submit| K[REVIEW_KAPRODI]
-  K -->|Reject dengan catatan| V[DRAFT_REVISION]
-  V -->|Revisi valid dan lengkap| R
-  K -->|Approve setelah validasi ulang| P[PUBLISHED]
+  K -->|Reject with note| V[DRAFT_REVISION]
+  V -->|Valid and complete revision| R
+  K -->|Approve after revalidation| P[PUBLISHED]
 ```
 
-Diagram adalah baseline desain untuk rekonsiliasi PRD, bukan bukti state machine telah diubah. Jadwal wajib **valid dan lengkap** untuk submit dan publish (`isValid && isComplete`); tidak ada jalur dari UNASSIGNED_PENDING ke publikasi. Preferensi dikunci saat generate dan tetap terkunci saat revisi kecuali dibuka eksplisit oleh BAAK. Reopening harus menentukan invalidasi dan regenerasi draf; perilaku teknis final belum ditetapkan. Tidak mengubah preferensi jadwal PUBLISHED secara implisit.
+Diagram is design baseline for PRD reconciliation, not evidence state machine has changed. Schedule must be **valid and complete** for submit and publish (`isValid && isComplete`); no path from UNASSIGNED_PENDING to publication. Preferences locked at generate and remain locked during revision unless explicitly opened by BAAK. Reopening must specify invalidation and draft regeneration; final technical behavior not yet determined. Do not implicitly change PUBLISHED schedule preferences.
 
 ```mermaid
 flowchart TD
@@ -342,178 +342,178 @@ flowchart TD
   E -->|BAAK override valid| O[OVERRIDE_APPROVED]
 ```
 
-`SOFT_LOCK` muncul ketika submit berhasil, bukan saat memilih rekomendasi. Untuk swap, kedua slot dikunci; untuk perubahan permanen, cakupan target yang terkena harus dilindungi sesuai kontrak backend. Lock bertahan sepanjang status waiting hingga keputusan, pembatalan, atau SLA; hapus TTL 15 menit untuk tiket waiting. Saat approval, jadwal berubah dan lock dilepas secara atomik; pada reject/cancel/expire, lock dilepas tanpa perubahan jadwal. Jadwal lama tetap berlaku hingga approval/override sukses. Cutoff adalah 00.00 WIB pada tanggal paling awal antara sesi asli dan tujuan, bukan 24 jam sebelum jam kuliah; UI tidak membolehkan approval setelah cutoff walaupun cron belum memperbarui status. Override khusus BAAK melewati prosedur persetujuan normal, bukan constraint.
+`SOFT_LOCK` appears when submit succeeds, not when selecting a recommendation. For swap, both slots are locked; for permanent change, affected target scope must be protected per backend contract. Lock lasts throughout waiting status until decision, cancellation, or SLA; remove 15-minute TTL for waiting tickets. On approval, schedule changes and lock is released atomically; on reject/cancel/expire, lock is released without schedule change. Old schedule remains valid until approval/override succeeds. Cutoff is 00.00 WIB on the earliest date between original and target session, not 24 hours before class time; UI does not allow approval after cutoff even if cron has not updated status. BAAK-only override bypasses normal approval procedure, not constraints.
 
 ## 8. Screen Design
 
-Setiap screen menggunakan shared shell dan protokol §2–6, kecuali halaman publik. Tabel berikut menyatakan tujuan, informasi, aksi dan gate, bukan layout pixel-perfect. Seluruh screen menangani loading, empty, error, restricted dan stale bila relevan.
+Every screen uses shared shell and protocols §2–6, except public pages. The following table states purpose, information, actions and gate, not pixel-perfect layout. Every screen handles loading, empty, error, restricted and stale when relevant.
 
 ### FDD-20 — Public and Global
 
-| Screen | Informasi | Aksi / perilaku |
+| Screen | Information | Actions / behavior |
 |---|---|---|
-| Landing | Hero, problem, solution, capabilities per role, how it works, entry, footer | CTA masuk; identitas immersive; tidak mengklaim statistik penggunaan/performa yang belum diuji |
-| Login | Identitas pengguna (NIM mahasiswa atau username), kata sandi | Show/hide password, submit, recovery guidance; otomatis redirect berdasarkan role |
-| Shared shell | ORBIT, konteks lokal, notifikasi, koneksi, profil | Navigasi adaptif, indikator focus, safe return |
-| Access denied / session expired | Sebab dan batas akses | Login ulang atau kembali ke halaman yang diizinkan |
+| Landing | Hero, problem, solution, capabilities per role, how it works, entry, footer | Sign-in CTA; immersive identity; does not claim untested usage/performance statistics |
+| Login | User identity (student NIM or username), password | Show/hide password, submit, recovery guidance; automatic redirect by role |
+| Shared shell | ORBIT, local context, notification, connection, profile | Adaptive navigation, focus indicator, safe return |
+| Access denied / session expired | Cause and access limit | Relogin or return to permitted page |
 
-### FDD-21 — Mahasiswa Workspace
+### FDD-21 — Student Workspace
 
-| Screen | Informasi utama | Perilaku |
+| Screen | Main information | Behavior |
 |---|---|---|
-| Jadwal Saya | Minggu/hari, kalender personal dari KRS, sesi berikutnya, waktu/ruang/kelas | Daily/weekly/agenda, navigasi 16 minggu, detail Adaptive Panel |
-| Detail sesi | Waktu aktual, lokasi, metadata, perubahan jika ada | Read-only, sebelum/sesudah pada detail jika berubah |
-| Perubahan | Riwayat perubahan jadwal personal | Urut waktu publikasi terbaru, filter minggu/MK/tipe |
+| My Schedule | Week/day, personal calendar from KRS, next session, time/room/class | Daily/weekly/agenda, 16-week navigation, Adaptive Panel detail |
+| Session detail | Actual time, location, metadata, changes if any | Read-only, before/after in detail if changed |
+| Changes | Personal schedule change history | Latest publication time order, filter week/course/type |
 
-Temporal awareness B+C: sesi telah lewat, berlangsung menurut waktu, berikutnya, countdown sesi berikutnya. Jangan menyimpulkan presensi atau pelaksanaan kuliah nyata. Change-aware calendar menampilkan hanya jadwal terbaru yang berlaku; indikator perubahan pada kartu dan history menampilkan before/after. Contextual empty states membedakan hari tanpa sesi, belum terbit, semester selesai, belum ada semester aktif, dan tidak tersinkronisasi. Tidak mengungkap jadwal mahasiswa lain.
+Temporal awareness B+C: session has passed, ongoing per time, next, countdown to next session. Do not infer attendance or actual class execution. Change-aware calendar shows only latest applicable schedule; change indicators on card and history show before/after. Contextual empty states distinguish day without session, unpublished, semester finished, no active semester, and unsynced. Does not disclose other students' schedules.
 
-### FDD-22 — Dosen Workspace
+### FDD-22 — Lecturer Workspace
 
-**Action-oriented Calendar:** kalender mengajar personal, sesi berikutnya, ringkasan tiket aktif dan permintaan respons; aksi ubah/tukar jadwal pada kartu yang memenuhi gate (PUBLISHED, akses, deadline). Detail kelas dapat menampilkan jumlah mahasiswa.
+**Action-oriented Calendar:** personal teaching calendar, next session, active ticket summary and response requests; change/swap schedule action on cards meeting gate (PUBLISHED, access, deadline). Class detail can display number of students.
 
-**Range-based Preference Editor:** pilihan hari, jam mulai/akhir (snap 5 menit), matriks dan blackout, edit rentang; desktop drag selection, mobile range picker, explicit save. Read-only saat terkunci dengan alasan. Pembukaan kembali hanya oleh BAAK sesuai §7.
+**Range-based Preference Editor:** day selection, start/end time (snap 5 minutes), matrix and blackout, range edit; desktop drag selection, mobile range picker, explicit save. Read-only when locked with reason. Reopening only by BAAK per §7.
 
 **Reschedule (progressive):**
 
-1. Pilih sesi milik dosen pada jadwal PUBLISHED.
-2. Pilih insidental (satu pertemuan) atau permanen (minggu terpilih hingga 16).
-3. Pilih rekomendasi waktu/ruang bebas bentrok; hybrid picker (list default mobile, calendar alternatif). Urut kronologis; validasi semua minggu terdampak jika permanen.
-4. Tinjau before/after, jumlah/cakupan pertemuan, deadline dan status jadwal lama.
-5. Explicit submit; validasi server + lock atomik; tampilkan tiket dan timeline.
+1. Select lecturer-owned session on PUBLISHED schedule.
+2. Select incidental (one meeting) or permanent (selected weeks up to 16).
+3. Select conflict-free time/room recommendation; hybrid picker (list default mobile, calendar alternative). Chronological order; validate all affected weeks if permanent.
+4. Review before/after, meeting count/coverage, deadline and old schedule status.
+5. Explicit submit; server validation + atomic lock; show ticket and timeline.
 
-**Direct Swap (comparative):** pilih sesi asal, cakupan, kandidat sesi mitra dengan durasi identik dan hard constraint terpenuhi; bandingkan kedua sesi sebelum/sesudah, ruang, kapasitas, dosen, KRS, cakupan; submit menuju WAITING_PEER_CONSENT. Dosen mitra melihat perbandingan yang sama dan memilih setuju/tolak. Hanya setelah consent tiket masuk antrean Kaprodi. Semua minggu terdampak diperiksa untuk perubahan permanen.
+**Direct Swap (comparative):** select origin session, coverage, partner session candidate with identical duration and hard constraints met; compare both sessions before/after, room, capacity, lecturer, KRS, coverage; submit to WAITING_PEER_CONSENT. Partner lecturer sees same comparison and chooses accept/reject. Only after consent does ticket enter Kaprodi queue. All affected weeks checked for permanent change.
 
-**Action-oriented Ticket Center:** tab Aktif (pengajuan sendiri), Masuk (permintaan mitra), Riwayat (terminal); tampilkan status, tipe, deadline, timeline sesuai state machine, alasan keputusan, jadwal lama tetap berlaku saat waiting. Pengaju dapat membatalkan tiket sendiri selama waiting; aksi cancel atomik, release lock dan notifikasi pihak terkait. Tidak boleh cancel tiket yang telah disetujui atau terminal.
+**Action-oriented Ticket Center:** tab Active (own requests), Inbox (partner requests), History (terminal); show status, type, deadline, timeline per state machine, decision reason, old schedule remains valid while waiting. Requester can cancel own ticket during waiting; cancel action atomic, release lock and notify related parties. Cannot cancel approved or terminal ticket.
 
 ### FDD-23 — Kaprodi Workspace
 
-**Decision-oriented Approval Center:** ringkasan antrean, jumlah menunggu dan mendekati SLA; jadwal master kelompok terpisah. Hybrid queue: tiket perubahan deadline terdekat dahulu, waktu pengajuan sebagai tie-break; opsi urut terlama dan filter tipe/status. Tidak ada scoring urgensi kompleks atau batch approval.
+**Decision-oriented Approval Center:** queue summary, waiting count and approaching SLA; separate group master schedule. Hybrid queue: change ticket closest deadline first, request time as tie-break; oldest-first option and type/status filter. No complex urgency scoring or batch approval.
 
-**Evidence-based Master Review:** kelengkapan alokasi, jumlah pelanggaran, matriks dan filter, statistik distribusi kelas/hari, beban dosen, keterisian ruang. Tinjau kelengkapan dan validity sebelum approve. Distribusi tidak ideal dapat menjadi alasan revisi meski bebas bentrok. Kaprodi tidak mengedit slot. Minta revisi dengan catatan wajib; approval dengan konfirmasi publikasi dan catatan opsional.
+**Evidence-based Master Review:** allocation completeness, violation count, matrix and filter, class/day distribution statistics, lecturer load, room occupancy. Review completeness and validity before approve. Non-ideal distribution can be reason for revision even if conflict-free. Kaprodi does not edit slots. Request revision with mandatory note; approval with publication confirmation and optional note.
 
-**Purpose-driven Statistics:** heatmap keterisian ruangan terhadap waktu, bar chart distribusi sesi/hari, horizontal bar chart beban dosen, progress untuk kelengkapan, DataTable untuk angka presisi dan alternatif grafik. Definisi denominator keterisian, periode agregasi, dan data kontrak belum ditentukan; blackout dan buffer tidak boleh dicampur sebagai jam mengajar tanpa definisi. Semua grafik memiliki label dan alternatif nilai.
+**Purpose-driven Statistics:** room occupancy heatmap over time, session/day distribution bar chart, horizontal lecturer load bar chart, progress for completeness, DataTable for precise numbers and chart alternative. Occupancy denominator definition, aggregation period, and contract data not yet determined; blackout and buffer must not be mixed as teaching hours without definition. All charts have labels and value alternatives.
 
-**Impact-oriented Ticket Review:** before/after, insidental/permanen, minggu efektif, jumlah peserta terdampak, waktu/ruang, status consent untuk swap, deadline, hasil validasi terbaru. Backend revalidasi pada keputusan. Approve dengan catatan opsional; reject dengan alasan wajib. Tidak mengubah pengajuan sepihak. Decision history mencatat siapa, kapan, keputusan, dan catatan (Accountable Decision Protocol).
+**Impact-oriented Ticket Review:** before/after, incidental/permanent, effective weeks, number of affected participants, time/room, consent status for swap, deadline, latest validation result. Backend revalidates on decision. Approve with optional note; reject with mandatory reason. Does not unilaterally change request. Decision history records who, when, decision, and note (Accountable Decision Protocol).
 
 ### FDD-24 — BAAK Workspace
 
 **Lifecycle-aware Dashboard:**
 
-| Status | Fokus | Tindakan utama |
+| Status | Focus | Main action |
 |---|---|---|
-| DRAFT | Kesiapan master, semester, preferensi | Lengkapi data / generate |
-| GENERATING | Proses nyata | Pantau pekerjaan |
-| UNASSIGNED_PENDING | Assigned/total, jumlah belum teralokasi, bentrok | Buka editor |
-| DRAFT_READY | Kelengkapan dan validitas | Tinjau / ajukan |
-| REVIEW_KAPRODI | Status persetujuan | Pantau |
-| DRAFT_REVISION | Catatan revisi | Revisi draf |
-| PUBLISHED | Operasional kalender aktif | Pantau / override bila darurat |
+| DRAFT | Master, semester, preference readiness | Complete data / generate |
+| GENERATING | Actual process | Monitor job |
+| UNASSIGNED_PENDING | Assigned/total, unallocated count, conflict | Open editor |
+| DRAFT_READY | Completeness and validity | Review / submit |
+| REVIEW_KAPRODI | Approval status | Monitor |
+| DRAFT_REVISION | Revision notes | Revise draft |
+| PUBLISHED | Active calendar operations | Monitor / override if emergency |
 
-**Entity-oriented Master Data:** ruang, dosen, mata kuliah, kelas, KRS, periode semester dan blackout GKU sesuai PRD; mobile Card List, desktop DataTable, shared data dan aksi. Search/filter/sort lokal; Adaptive Panel menampilkan hubungan relevan (misalnya ruang → kapasitas, tipe, blackout, jadwal). Jangan memperluas akses pengisian/perwalian KRS mahasiswa. CRUD harus mengikuti constraint, izin dan relasi backend.
+**Entity-oriented Master Data:** rooms, lecturers, courses, classes, KRS, semester period and GKU blackout per PRD; mobile Card List, desktop DataTable, shared data and actions. Local search/filter/sort; Adaptive Panel shows relevant relations (e.g., room → capacity, type, blackout, schedule). Do not extend student KRS entry/enrollment access. CRUD must follow constraints, permissions and backend relations.
 
-**Atomic Import — Preview → Validate → Commit:** pilih `.xlsx`, periksa empat sheet `Ruangan`, `Dosen`, `Matakuliah_Kelas`, `KRS_Mahasiswa` sesuai PRD §7; tampilkan jumlah baris, hasil struktur, relasi, duplikasi, kapasitas. Satu kesalahan membatalkan keseluruhan impor; laporan sheet/baris/kolom dan sebab; 0 baris baru tersimpan. Preview bukan commit, dan hasil validasi preview bukan jaminan transaksi berhasil; server revalidasi versi/dataset saat commit. Perlu kontrak preview/commit backend; tidak ada import parsial.
+**Atomic Import — Preview → Validate → Commit:** select `.xlsx`, check four sheets `Ruangan`, `Dosen`, `Matakuliah_Kelas`, `KRS_Mahasiswa` per PRD §7; show row count, structure result, relations, duplicates, capacity. One error cancels entire import; report sheet/row/column and cause; 0 new rows saved. Preview is not commit, and preview validation result is not a guarantee of successful transaction; server revalidates version/dataset at commit. Needs preview/commit backend contract; no partial import.
 
-**Readiness-gated Generator:** checklist dataset, relasi KRS, ruangan, preferensi, periode semester; seed dapat diisi atau dibuat sistem dan ditampilkan; jelaskan preferensi terkunci. Tidak membuka parameter internal solver (MRV, degree, maxBacktracks) sebagai setting MVP. Loading sesuai telemetry nyata; hasil menampilkan assigned/total, unassigned, violation count, seed. Input, seed dan konfigurasi solver yang sama menghasilkan output deterministik sesuai PRD.
+**Readiness-gated Generator:** checklist dataset, KRS relations, rooms, preferences, semester period; seed can be filled or system-generated and displayed; explain locked preferences. Does not expose internal solver parameters (MRV, degree, maxBacktracks) as MVP setting. Loading per actual telemetry; result shows assigned/total, unassigned, violation count, seed. Same input, seed and solver configuration produce deterministic output per PRD.
 
 **Adaptive Editing Workspace:**
 
 ```text
-Mobile:  [Kalender / Filter] → [UNASSIGNED bottom sheet]
-         → Pilih sesi → Pilih slot valid → Tinjau → Stage
-         [Toolbar: Undo | Redo | Perubahan | Simpan]
+Mobile:  [Calendar / Filter] → [UNASSIGNED bottom sheet]
+         → Select session → Select valid slot → Review → Stage
+         [Toolbar: Undo | Redo | Changes | Save]
 
-Desktop: [Filter ruangan / dosen / kelas / semester]
-         [UNASSIGNED side panel] [TimeGrid] [Detail kontekstual]
-         [Toolbar: Undo | Redo | Perubahan | Simpan]
+Desktop: [Filter rooms / lecturers / classes / semester]
+         [UNASSIGNED side panel] [TimeGrid] [Contextual detail]
+         [Toolbar: Undo | Redo | Changes | Save]
 ```
 
-Editor mendukung kelas belum teralokasi dan reposisi kelas yang sudah ditempatkan, local clash sensor, guided slot picker, validasi alasan konflik, staged changes dan command history. Validasi lokal terhadap draf gabungan (bukan snapshot awal saja). Tinjau diff sebelum commit atomik; kegagalan tidak menghapus pekerjaan lokal. Semua aksi menyertakan identitas versi; publikasi/submit tetap diblokir bila dirty, belum lengkap, atau invalid. Alasan konflik meliputi KRS, dosen, preferensi, ruang/kapasitas/buffer, blackout, sibling sesuai PRD. Rekomendasi kandidat manual memerlukan endpoint yang sesuai atau logika lokal yang diberi data aman; keputusan teknis belum final.
+Editor supports unallocated classes and repositioning of placed classes, local clash sensor, guided slot picker, conflict reason validation, staged changes and command history. Local validation against combined draft (not initial snapshot only). Review diff before atomic commit; failure does not remove local work. Every action includes version identity; publish/submit remains blocked when dirty, incomplete, or invalid. Conflict reasons include KRS, lecturer, preferences, room/capacity/buffer, blackout, sibling per PRD. Manual candidate recommendation requires appropriate endpoint or local logic given safe data; technical decision not yet final.
 
-**Submission:** ringkasan completeness, validity, hasil terbaru; ajukan kepada Kaprodi hanya jika valid, lengkap dan tersimpan; tampilkan status review dan catatan revisi ketika ditolak.
+**Submission:** completeness, validity, latest result summary; submit to Kaprodi only if valid, complete and saved; show review status and revision notes when rejected.
 
-**Emergency Override:** akses BAAK pada hari pelaksanaan, pilih tiket AUTO_EXPIRED atau sesi yang harus dipindahkan, pilih target valid, tampilkan before/after dan dampak, wajib alasan ≥15 karakter, konfirmasi eksplisit, validasi semua hard constraint, audit permanen dan notifikasi. Tidak ada batch override; tidak menggunakan dekorasi yang mengganggu keputusan.
+**Emergency Override:** BAAK access on execution day, select AUTO_EXPIRED ticket or session that must be moved, select valid target, show before/after and impact, mandatory reason ≥15 characters, explicit confirmation, validate all hard constraints, permanent audit and notification. No batch override; no decision-disturbing decoration.
 
-**Traceable Activity History:** audit read-only, filter pelaku, tindakan, periode, objek; detail siapa, apa, kapan, sebelum, sesudah, alasan jika ada. Hak akses mengikuti backend. Jangan mengganti audit log dengan riwayat UI lokal.
+**Traceable Activity History:** read-only audit, filter actor, action, period, object; detail who, what, when, before, after, reason if any. Access rights follow backend. Do not replace audit log with local UI history.
 
 ### FDD-25 — Shared Workspace
 
-| Screen / surface | Kontrak |
+| Screen / surface | Contract |
 |---|---|
-| Notification Center | Database + SSE, kelompok tanggal, terbaru dahulu, filter Semua/Belum dibaca/Perlu tindakan, deep link yang diotorisasi; read state independen dari action state; action state mengikuti objek aktual |
-| Profil | Identitas dan satu role aktif, informasi akun, keamanan, pengaturan, logout; tidak ada switcher |
-| Keamanan akun | Ubah kata sandi, panduan administrative recovery, logout; tanpa self-service email/SSO pada MVP |
-| Export Adaptive Panel | Format PDF/Excel, cakupan minggu terpilih atau semester aktif, filter administratif yang sudah ada; preview cakupan dan status hasil |
-| Pengaturan | Mode harian/mingguan/agenda; density adaptive/compact/expanded; motion penuh/dikurangi/minimal; ambience on/off; simpan lintas perangkat di database; dark mode only |
+| Notification Center | Database + SSE, group by date, latest first, filter All/Unread/Needs action, authorized deep link; read state independent of action state; action state follows current object |
+| Profile | Identity and one active role, account info, security, settings, logout; no switcher |
+| Account security | Change password, administrative recovery guidance, logout; no self-service email/SSO on MVP |
+| Export Adaptive Panel | PDF/Excel format, selected week or active semester coverage, existing administrative filters; preview coverage and result status |
+| Settings | Daily/weekly/agenda mode; adaptive/compact/expanded density; full/reduced/minimal motion; ambience on/off; save cross-device in database; dark mode only |
 
-**Role-scoped Export:** Mahasiswa/Dosen hanya jadwal personal berdasarkan izin; BAAK/Kaprodi jadwal resmi dan filter administratif. Mingguan serta 16 minggu tersedia untuk semua role yang berhak; ekspor menggunakan snapshot jadwal berlaku, mencakup perubahan yang telah disahkan, bukan draf lokal. PDF ramah cetak dengan identitas ORBIT dan palet MVP (branding ITERA ditunda sesuai PRD NFR-10); Excel terstruktur untuk pengolahan. Custom report builder tidak termasuk MVP.
+**Role-scoped Export:** Mahasiswa/Dosen only personal schedule based on permission; BAAK/Kaprodi official schedule and administrative filters. Weekly and 16-week available for all entitled roles; export uses applicable schedule snapshot, including validated changes, not local draft. Print-friendly PDF with ORBIT identity and MVP palette (ITERA branding deferred per PRD NFR-10); structured Excel for processing. Custom report builder not included in MVP.
 
-**Administrative Recovery:** petugas berwenang memverifikasi identitas sebelum reset; sandi lama tidak dapat dilihat; audit reset dan pencabutan sesi lama. Peran petugas, prosedur verifikasi, mekanisme penyampaian kredensial sementara dan reautentikasi perlu kontrak backend/operasional. Jangan menganggap semua BAAK otomatis memiliki hak reset tanpa amandemen RBAC.
+**Administrative Recovery:** authorized officer verifies identity before reset; old password cannot be viewed; audit reset and old session revocation. Officer role, verification procedure, temporary credential delivery mechanism and reauthentication need backend/operational contract. Do not assume all BAAK automatically have reset right without RBAC amendment.
 
 ## 9. Validation and Acceptance
 
 ### FDD-26 — Accessibility acceptance
 
-- [ ] Kontras teks normal ≥4.5:1, teks besar ≥3:1; kontrol dan indikator esensial ≥3:1 sesuai ketentuan WCAG AA yang relevan.
-- [ ] Tap target minimum ORBIT 44×44 CSS px; tersedia alternatif yang memadai untuk event kecil.
-- [ ] Semua fungsi esensial dapat digunakan melalui keyboard; fokus terlihat, urutan logis, dialog mengelola dan mengembalikan fokus.
-- [ ] Semua status penting memiliki teks/ikon/pola, bukan warna saja; ikon memiliki nama aksesibel.
-- [ ] Drag-drop memiliki alternatif guided; feedback konflik dapat diakses tanpa hover.
-- [ ] Screen reader memahami struktur, field, kesalahan, status, dan perubahan penting tanpa spam.
-- [ ] `prefers-reduced-motion` dihormati; animasi dekoratif berkelanjutan dapat dihentikan.
-- [ ] Zoom, reflow, pembesaran teks, orientasi layar tidak memotong informasi/kontrol; kalender memiliki agenda alternatif.
-- [ ] Grafik menyediakan label/nilai dan tabel yang dapat diakses.
+- [ ] Normal text contrast ≥4.5:1, large text ≥3:1; essential controls and indicators ≥3:1 per relevant WCAG AA provisions.
+- [ ] ORBIT minimum tap target 44×44 CSS px; adequate alternative available for small events.
+- [ ] All essential functions usable via keyboard; focus visible, logical order, dialog manages and returns focus.
+- [ ] All important statuses have text/icon/pattern, not color only; icons have accessible names.
+- [ ] Drag-drop has guided alternative; conflict feedback accessible without hover.
+- [ ] Screen reader understands structure, fields, errors, status, and important changes without spam.
+- [ ] `prefers-reduced-motion` respected; continuous decorative animation can be stopped.
+- [ ] Zoom, reflow, text scaling, screen orientation do not cut off information/controls; calendar has alternative agenda.
+- [ ] Charts provide labels/values and accessible tables.
 
-Checklist ini adalah target penerimaan, belum hasil pengujian. Uji manual keyboard/touch dan screen reader selain automated checks.
+This checklist is an acceptance target, not test results. Manual keyboard/touch and screen reader testing in addition to automated checks.
 
 ### FDD-27 — Performance budget
 
-| Metrik | Target | Status |
+| Metric | Target | Status |
 |---|---|---|
 | LCP | ≤2,5 s | CANDIDATE |
 | INP | ≤200 ms | CANDIDATE |
 | CLS | ≤0,1 | CANDIDATE |
 | Frame budget 60 FPS | ≈16,7 ms | CANDIDATE |
-| Feedback awal | ≤100 ms | CANDIDATE |
-| SSE kalender | ≤1 s | PRD FR-SCHED-06 |
-| Rekomendasi reschedule | ≤2 s | PRD NFR-06 |
-| Kueri personal | ≤150 ms p95 pada ≤500 pengguna konkuren | PRD NFR-06; skala enterprise |
-| Solver | ≤60 s untuk ≤300 kelas | PRD NFR-06; skala enterprise |
+| Initial feedback | ≤100 ms | CANDIDATE |
+| Calendar SSE | ≤1 s | PRD FR-SCHED-06 |
+| Reschedule recommendation | ≤2 s | PRD NFR-06 |
+| Personal query | ≤150 ms p95 on ≤500 concurrent users | PRD NFR-06; enterprise scale |
+| Solver | ≤60 s for ≤300 classes | PRD NFR-06; enterprise scale |
 
-Gunakan fine-grained SolidJS signals, isolasi reactive state drag, kalkulasi posisi murni, pagination dataset besar, lazy loading per workspace, self-hosted font, satu SSE per instance aplikasi, CSS transform/opacity, pengurangan ambience berdasarkan kebutuhan. Virtualization, Web Worker, Canvas, WebGL hanya setelah profiling menunjukkan kebutuhan. Tidak mengklaim latensi komputasi 0 ms; target sensor lokal adalah **0 ms latensi jaringan**. Ukur pada perangkat mobile representatif dan dataset sesuai scope; metodologi dan kondisi jaringan harus dicatat sebelum menyatakan target lulus.
+Use fine-grained SolidJS signals, reactive drag state isolation, pure position calculation, large dataset pagination, per-workspace lazy loading, self-hosted font, one SSE per app instance, CSS transform/opacity, ambience reduction as needed. Virtualization, Web Worker, Canvas, WebGL only after profiling shows need. Do not claim 0 ms compute latency; local sensor target is **0 ms network latency**. Measure on representative mobile device and dataset per scope; methodology and network conditions must be documented before declaring target passed.
 
 ### FDD-28 — Functional acceptance scenarios
 
 | ID | Given / When | Then |
 |---|---|---|
-| AC-01 | Akun login | Tepat satu workspace sesuai role, akses ilegal ditolak server |
-| AC-02 | Layar kecil, operator tanpa drag | Penempatan valid dapat diselesaikan melalui guided picker |
-| AC-03 | Solver menghasilkan 297/300 | Tiga unassigned terlihat, submit/publish diblokir |
-| AC-04 | Drop melanggar constraint | Ditolak lokal dengan alasan; API juga menolak |
-| AC-05 | Batch editor gagal versi/constraint | Tidak ada commit parsial; intent dipertahankan |
-| AC-06 | Impor satu baris cacat | Seluruh transaksi gagal, lokasi kesalahan dan 0 baris baru ditampilkan |
-| AC-07 | Preferensi terkunci ketika edit | Input dipertahankan sementara, commit ditolak |
-| AC-08 | Tiket reschedule masih waiting | Slot target tidak tersedia bagi tiket lain, jadwal lama tetap berlaku |
-| AC-09 | Swap tanpa consent mitra | Tidak masuk antrean Kaprodi |
-| AC-10 | Permanen minggu 5–16 | 12 pertemuan terdampak; semua minggu diperiksa |
-| AC-11 | Cancel/reject/expire sebelum approval | Lock dilepas atomik; status dan notifikasi konsisten |
-| AC-12 | Approval di cutoff atau sesudah | Ditolak; hanya override yang memenuhi syarat dapat berjalan |
-| AC-13 | Override dengan alasan kurang dari 15 karakter atau bentrok | Ditolak, tanpa perubahan jadwal |
-| AC-14 | SSE putus lalu reconnect | Penanda stale sampai snapshot baru; event lama tidak menimpa data baru |
-| AC-15 | Mutasi timeout setelah server mungkin commit | Hasil diverifikasi; tidak membuat tiket ganda |
-| AC-16 | Kalender mahasiswa berubah | Kartu aktif berpindah, notifikasi relevan, before/after pada history |
-| AC-17 | Ekspor saat data berubah | Snapshot konsisten, hanya data yang diotorisasi |
-| AC-18 | Pengguna membaca permintaan swap | Read state berubah, persetujuan tidak berubah |
-| AC-19 | Login perangkat berbeda | Preferensi akun tersedia, reduced-motion perangkat diutamakan |
-| AC-20 | Reset sandi admin | Identitas terverifikasi, audit, sesi lama dicabut sesuai kontrak |
-| AC-21 | Pengguna meninggalkan draf dirty | Pilihan pemulihan tanpa kehilangan data secara diam-diam |
-| AC-22 | Hari tanpa kuliah vs jadwal belum terbit vs data stale | Empty state berbeda dan tidak menyesatkan |
-| AC-23 | Publikasi jadwal valid dan lengkap | Status PUBLISHED setelah validasi server; seluruh role mendapat data sesuai izin |
+| AC-01 | Account login | Exactly one workspace per role, illegal access rejected by server |
+| AC-02 | Small screen, operator without drag | Valid placement can be completed via guided picker |
+| AC-03 | Solver produces 297/300 | Three unassigned visible, submit/publish blocked |
+| AC-04 | Drop violates constraint | Rejected locally with reason; API also rejects |
+| AC-05 | Batch editor fails version/constraint | No partial commit; intent retained |
+| AC-06 | Import one defective row | Entire transaction fails, error location and 0 new rows shown |
+| AC-07 | Preferences locked during edit | Input retained temporarily, commit rejected |
+| AC-08 | Reschedule ticket still waiting | Target slot unavailable for other tickets, old schedule remains valid |
+| AC-09 | Swap without partner consent | Does not enter Kaprodi queue |
+| AC-10 | Permanent weeks 5–16 | 12 meetings affected; all weeks checked |
+| AC-11 | Cancel/reject/expire before approval | Lock released atomically; status and notification consistent |
+| AC-12 | Approval at or after cutoff | Rejected; only qualifying override can proceed |
+| AC-13 | Override with reason under 15 characters or conflicting | Rejected, no schedule change |
+| AC-14 | SSE disconnected then reconnect | Stale marker until new snapshot; old events do not overwrite new data |
+| AC-15 | Mutation timeout after server may have committed | Result verified; no duplicate ticket created |
+| AC-16 | Student calendar changes | Active card moves, relevant notification, before/after in history |
+| AC-17 | Export while data changes | Consistent snapshot, only authorized data |
+| AC-18 | User reads swap request | Read state changes, consent does not change |
+| AC-19 | Login on different device | Account preferences available, device reduced-motion prioritized |
+| AC-20 | Admin password reset | Identity verified, audit, old sessions revoked per contract |
+| AC-21 | User leaves dirty draft | Recovery options without silently losing data |
+| AC-22 | Day without class vs unpublished schedule vs stale data | Different empty states and not misleading |
+| AC-23 | Valid and complete schedule publication | PUBLISHED status after server validation; all roles get data per permission |
 
-Skenario ini untuk acceptance testing frontend/integrasi, bukan pengganti unit/integration test TDD. Tidak ada skenario yang dinyatakan lulus tanpa eksekusi.
+These scenarios are for frontend/integration acceptance testing, not a replacement for TDD unit/integration tests. No scenario is declared passed without execution.
 
 ## 10. Traceability
 
-| PRD | FDD terkait | Screen / workflow |
+| PRD | Related FDD | Screen / workflow |
 |---|---|---|
 | FR-SCHED-01 | 07, 08, 18, 19, 22, 24 | Master data, blackout, preference editor |
 | FR-SCHED-02 | 06, 09, 11, 24 | Atomic import |
@@ -527,51 +527,51 @@ Skenario ini untuk acceptance testing frontend/integrasi, bukan pengganti unit/i
 | FR-SCHED-10 | 07–11, 19, 24 | Emergency override, audit |
 | NFR-02/03/04 | 02, 06–08, 13–18, 26 | Validity, ergonomics, responsiveness |
 | NFR-06/08 | 05, 10–11, 19, 25, 27–28 | Performance, consistency, security |
-| NFR-09/10 | 01, 11–16, 20–25 | Indonesian UI, WIB, branding MVP |
+| NFR-09/10 | 01, 11–16, 20–25 | Indonesian UI, WIB, MVP branding |
 
-Nomor pada kolom FDD merujuk ke ID `FDD-xx`. NFR-01, NFR-05 tetap menjadi tanggung jawab sistem/benchmark backend; NFR-07 tidak menambah fitur frontend. TDD §1.5 dan §2 Sprint 4 menjadi titik awal penelusuran implementasi, tidak digantikan dokumen ini.
+Numbers in FDD column refer to ID `FDD-xx`. NFR-01, NFR-05 remain system/backend benchmark responsibility; NFR-07 adds no frontend feature. TDD §1.5 and §2 Sprint 4 are the starting point for implementation exploration, not replaced by this document.
 
-## 11. Reconciliation register (belum diterapkan ke dokumen sumber)
+## 11. Reconciliation register (not yet applied to source documents)
 
-Perubahan berikut disepakati selama eksplorasi, tetapi perubahan file dan implementasi memerlukan review terpisah. Nama endpoint/tabel baru sengaja tidak dipaksakan sebelum TDD direkonsiliasi.
+The following changes were agreed during exploration, but file changes and implementation require separate review. New endpoint/table names intentionally not forced before TDD reconciliation.
 
-| ID | Keputusan / kebutuhan | Sumber yang perlu diselaraskan | Acceptance / pertanyaan teknis tersisa |
+| ID | Decision / requirement | Source to align | Remaining acceptance / technical questions |
 |---|---|---|---|
-| R-01 | SOFT_LOCK lifecycle, tanpa TTL 15 menit | TDD `@design:SOFT-LOCK`, T3.1; tech stack §4; PRD FR-07/08/09 | Atomic acquire/release, reservasi semua slot terkait, expiry/cancel/approval race |
-| R-02 | Submit/publish hanya jika lengkap dan valid | PRD §5.1, FR-04/05; TDD T2.8/T5.1 | Gate server dan transisi UNASSIGNED_PENDING → DRAFT_READY |
-| R-03 | Reopen preferensi oleh BAAK secara eksplisit | PRD FR-01, §5.1; TDD | State transition, invalidasi draft dan regenerasi; larangan membuka jadwal terbit tanpa kebijakan eksplisit |
-| R-04 | CANCELLED_BY_REQUESTER | PRD §5.2, FR-07/08/09; TDD | Otorisasi pengaju, atomic release, notifikasi, audit |
-| R-05 | Staged editor batch | TDD FR-04/T4.4; tech stack §5 | Atomic batch, optimistic version, idempotency, diff dan validation report |
-| R-06 | Preview/validate/commit impor | PRD FR-02; TDD T1.9/T1.10 | Preview tanpa write, validasi ulang saat commit, konsistensi versi |
-| R-07 | Solver telemetry/background task | TDD T2.7/T2.8/T4; tech stack | Status pekerjaan nyata, pemulihan setelah navigasi, cara polling/SSE; indeterminate bila telemetry tidak ada |
-| R-08 | Guided placement/slot picker | TDD FR-04/07/08 | Data kandidat yang aman, validasi draf gabungan dan seluruh minggu permanen |
-| R-09 | Notifikasi database | PRD FR-06/07/08/09/10; TDD T4.6/T5.5 | Persistensi, read state, action state, scope, dedup, reconnect, deep link |
-| R-10 | Preferensi UI database | PRD tambahan; TDD | CRUD per akun, default perangkat, reduced-motion precedence |
-| R-11 | Tepat satu role per akun | PRD §2; TDD auth | Server enforcement dan role detection; tidak ada switcher |
-| R-12 | Administrative password recovery | PRD §2/NFR-08; TDD auth | Petugas berwenang, verifikasi identitas, reset aman, audit, session revocation |
-| R-13 | Role-scoped export | PRD FR-06; TDD T5.6 | Minggu/semester, filter administratif, snapshot, policy draf vs resmi |
-| R-14 | Change history, decision history dan audit details | PRD FR-05–10/NFR-08; TDD | Before/after, waktu, pelaku, cakupan, visibility per role |
-| R-15 | Alasan penolakan tiket wajib | PRD FR-07/08 dan §5.2; TDD | Field validation dan publikasi alasan sesuai akses; lingkup alasan peer rejection perlu dipertegas |
-| R-16 | Statistik dan impact preview | PRD FR-05/07/08; TDD | Definisi agregasi, denominators, hitungan peserta unik, data historis |
-| R-17 | SSE authentication/transport | TDD `@design:SSE-AUTH`; tech stack §5/10 | Native EventSource tidak menerima arbitrary Authorization header; tentukan cookie/token transport yang tidak bocor atau fetch-stream adapter sebelum implementasi |
-| R-18 | UI token/recipe dan tests | TDD `@design:THEME`, T4.1/T4.5; tech stack §5/11 | Kontras, 44px pada kontrol bukan tick, visual vs domain states, frontend CI coverage |
+| R-01 | SOFT_LOCK lifecycle, without 15-minute TTL | TDD `@design:SOFT-LOCK`, T3.1; tech stack §4; PRD FR-07/08/09 | Atomic acquire/release, reserve all related slots, expiry/cancel/approval race |
+| R-02 | Submit/publish only if complete and valid | PRD §5.1, FR-04/05; TDD T2.8/T5.1 | Server gate and UNASSIGNED_PENDING → DRAFT_READY transition |
+| R-03 | Explicit BAAK preference reopening | PRD FR-01, §5.1; TDD | State transition, draft invalidation and regeneration; prohibition on opening published schedule without explicit policy |
+| R-04 | CANCELLED_BY_REQUESTER | PRD §5.2, FR-07/08/09; TDD | Requester authorization, atomic release, notification, audit |
+| R-05 | Staged editor batch | TDD FR-04/T4.4; tech stack §5 | Atomic batch, optimistic version, idempotency, diff and validation report |
+| R-06 | Preview/validate/commit import | PRD FR-02; TDD T1.9/T1.10 | Preview without write, revalidation at commit, version consistency |
+| R-07 | Solver telemetry/background task | TDD T2.7/T2.8/T4; tech stack | Actual job status, recovery after navigation, polling/SSE method; indeterminate if no telemetry |
+| R-08 | Guided placement/slot picker | TDD FR-04/07/08 | Safe candidate data, combined draft validation and all permanent weeks |
+| R-09 | Database notification | PRD FR-06/07/08/09/10; TDD T4.6/T5.5 | Persistence, read state, action state, scope, dedup, reconnect, deep link |
+| R-10 | UI preference database | PRD additional; TDD | Per-account CRUD, device defaults, reduced-motion precedence |
+| R-11 | Exactly one role per account | PRD §2; TDD auth | Server enforcement and role detection; no switcher |
+| R-12 | Administrative password recovery | PRD §2/NFR-08; TDD auth | Authorized officer, identity verification, secure reset, audit, session revocation |
+| R-13 | Role-scoped export | PRD FR-06; TDD T5.6 | Week/semester, administrative filters, snapshot, draft vs official policy |
+| R-14 | Change history, decision history and audit details | PRD FR-05–10/NFR-08; TDD | Before/after, time, actor, scope, per-role visibility |
+| R-15 | Mandatory ticket rejection reason | PRD FR-07/08 and §5.2; TDD | Field validation and reason publication per access; peer rejection reason scope needs clarification |
+| R-16 | Statistics and impact preview | PRD FR-05/07/08; TDD | Aggregation definition, denominators, unique participant count, historical data |
+| R-17 | SSE authentication/transport | TDD `@design:SSE-AUTH`; tech stack §5/10 | Native EventSource does not accept arbitrary Authorization header; determine non-leaking cookie/token transport or fetch-stream adapter before implementation |
+| R-18 | UI token/recipe and tests | TDD `@design:THEME`, T4.1/T4.5; tech stack §5/11 | Contrast, 44px on controls not ticks, visual vs domain states, frontend CI coverage |
 | R-19 | Landing page, shared shell, role-specific views | TDD T4.8; tech stack §5/8 | Route contracts, auth guards, navigation, public/private data |
 
-R-17 adalah temuan teknis tambahan dari pembacaan kontrak lama, bukan pemilihan metode autentikasi baru. Pilihan library headless, implementasi storage sesi aman, definisi statistik, detil UI tokens, kontrak API, dan strategi testing browser tetap perlu dipastikan. Tidak ada perubahan langsung pada `PRD.md`, `TDD.md`, atau `tech stack.md` dalam konsolidasi ini.
+R-17 is an additional technical finding from reading old contracts, not a new authentication method selection. Headless library choice, secure session storage implementation, statistics definition, UI token details, API contracts, and browser testing strategy still need confirmation. No direct changes to `PRD.md`, `TDD.md`, or `tech stack.md` in this consolidation.
 
 ## 12. Scope and anti-overengineering
 
-- Tidak ada multi-role, role switching, global search, custom report builder, theme builder, light mode, email recovery/SSO pada MVP, reservasi sebelum submit, offline mutation queue, full event sourcing, batch approval, batch emergency override, konfigurasi heuristik solver oleh pengguna, atau custom icon library penuh.
-- Tidak ada pengisian/perwalian/perubahan KRS oleh mahasiswa, presensi, berita acara pengajaran, UKT, IPK/KHS (PRD §8).
-- Jangan menggandakan shell/kalender per role atau per breakpoint. Buat abstraksi ketika kebutuhan konkret muncul; gunakan kembali solusi yang setara; manfaat harus melebihi kompleksitas.
-- Database + audit log + SSE cukup sebagai rancangan dasar. Optimasi dan library tambahan berdasarkan pengukuran, bukan spekulasi.
+- No multi-role, role switching, global search, custom report builder, theme builder, light mode, email recovery/SSO on MVP, reservation before submit, offline mutation queue, full event sourcing, batch approval, batch emergency override, user solver heuristic configuration, or full custom icon library.
+- No student KRS entry/enrollment/changes, attendance, teaching minutes, UKT, IPK/KHS (PRD §8).
+- Do not duplicate shell/calendar per role or per breakpoint. Create abstraction when concrete need arises; reuse equivalent solutions; benefit must exceed complexity.
+- Database + audit log + SSE sufficient as base design. Optimization and additional libraries based on measurement, not speculation.
 
 ## 13. Definition of Done
 
-1. Rekonsiliasi perubahan PRD/TDD/Tech Stack dan kontrak API yang tercatat di §11.
-2. Pilih headless primitives yang kompatibel, tetapkan token yang memenuhi kontras, implementasikan shared shell dan komponen inti.
-3. Implementasikan workflow berdasarkan traceability §10; jalankan test gate dari TDD serta acceptance scenarios §9.
-4. Uji responsivitas, usability per role, aksesibilitas keyboard/touch/screen reader, concurrency, recovery dan performa pada perangkat representatif.
-5. Catat bukti pengujian, deviasi, dan keputusan revisi. Klaim kelulusan hanya setelah diverifikasi.
+1. Reconciliation of PRD/TDD/Tech Stack changes and API contracts recorded in §11.
+2. Select compatible headless primitives, set contrast-compliant tokens, implement shared shell and core components.
+3. Implement workflow per traceability §10; run TDD test gates and acceptance scenarios §9.
+4. Test responsiveness, per-role usability, keyboard/touch/screen reader accessibility, concurrency, recovery and performance on representative devices.
+5. Record test evidence, deviations, and revision decisions. Pass claim only after verification.
 
-**Status akhir:** eksplorasi 01–08 dan keputusan desain selesai. FDD terkonsolidasi sebagai baseline konseptual; rekonsiliasi dokumen, verifikasi source code, implementasi tambahan, serta validasi empiris belum dilakukan. TDD menyatakan 38 task selesai dan `task ci` EXIT 0; klaim tersebut berasal dari dokumen sumber dan tidak diverifikasi ulang di sini.
+**Final status:** exploration 01–08 and design decisions complete. FDD consolidated as conceptual baseline; document reconciliation, source code verification, additional implementation, and empirical validation not yet done. TDD states 38 tasks complete and `task ci` EXIT 0; that claim comes from source documents and is not re-verified here.

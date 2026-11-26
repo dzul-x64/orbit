@@ -27,16 +27,16 @@ export interface SwapResult {
 }
 
 /**
- * Ajukan pertukaran jadwal langsung (Direct Swap) dengan Mutual Consent.
- * Syarat mutlak: durasi sesi identik. (FR-SCHED-08)
+ * Propose direct schedule swap (Direct Swap) with Mutual Consent.
+ * Hard requirement: identical session duration. (FR-SCHED-08)
  */
 export async function requestSwap(params: SwapRequestParams): Promise<SwapResult> {
-  // 1. Durasi SKS wajib identik.
+  // 1. SKS duration must be identical.
   if (params.durationTicksA !== params.durationTicksB) {
     return { ok: false, error: "Duration mismatch: sessions must have identical duration" };
   }
 
-  // 2. Muat kedua slot yang akan ditukar.
+  // 2. Load both slots to swap.
   const [slotA] = await db.select().from(scheduleSlots).where(eq(scheduleSlots.id, params.slotAId));
   const [slotB] = await db.select().from(scheduleSlots).where(eq(scheduleSlots.id, params.slotBId));
 
@@ -44,12 +44,12 @@ export async function requestSwap(params: SwapRequestParams): Promise<SwapResult
     return { ok: false, error: "Slot not found" };
   }
 
-  // 3. Bangun occupancy map per NIM/dosen dari semua schedule_slots yang
-  //    terhubung dengan master_schedules berstatus PUBLISHED (cross-KRS).
+  // 3. Build occupancy map per NIM/lecturer from all schedule_slots linked to
+  //    PUBLISHED master_schedules (cross-KRS).
   const ctx = await buildSwapContext();
   const durationTicks = Math.trunc(slotA.durationMinutes / 5);
 
-  // Decode sessionId "${kode_mk}|${nama_kelas}#p${partIndex}" -> id kelas.
+  // Decode sessionId "${kode_mk}|${nama_kelas}#p${partIndex}" -> class id.
   const classACourseId = courseIdFromSessionId(slotA.sessionId);
   const classBCourseId = courseIdFromSessionId(slotB.sessionId);
   const courseA = classACourseId === null ? undefined : ctx.courseById.get(classACourseId);
@@ -59,10 +59,10 @@ export async function requestSwap(params: SwapRequestParams): Promise<SwapResult
   const lecturerA = courseA?.nip_dosen ?? "";
   const lecturerB = courseB?.nip_dosen ?? "";
 
-  // Mask sesi masing-masing kelas di waktu aslinya. Kedua kelas pindah secara
-  // bersamaan, jadi sesi milik kelas itu sendiri dibuang dari occupancy saat
-  // mengecek bentrok di waktu tujuan (hindari false-positive pada NIM/dosen
-  // yang kuliah/mengajar di kedua kelas).
+  // Mask each class's session at its original time. Both classes move
+  // simultaneously, so each class's own session is removed from occupancy when
+  // checking for conflicts at target time (avoid false-positives for NIM/lecturer
+  // studying/teaching both classes).
   const classASessionMask = createTimeMask(
     slotA.dayOfWeek,
     Math.trunc(Math.trunc(slotA.startMinute / 5)),
@@ -74,51 +74,57 @@ export async function requestSwap(params: SwapRequestParams): Promise<SwapResult
     durationTicks,
   );
   const excludeMask = classASessionMask | classBSessionMask;
-  const targetMaskA = classBSessionMask; // Kelas A dipindahkan ke waktu Kelas B
-  const targetMaskB = classASessionMask; // Kelas B dipindahkan ke waktu Kelas A
+  const targetMaskA = classBSessionMask; // Class A moved to Class B time
+  const targetMaskB = classASessionMask; // Class B moved to Class A time
 
-  // 4. Kelas A -> waktu Kelas B.
-  // 4a. Kapasitas ruang B >= ukuran Kelas A.
+  // 4. Class A -> Class B time.
+  // 4a. Room B capacity >= Class A size.
   const roomB = ctx.roomById.get(slotB.roomId);
   if (!roomB || (roomB.kapasitas ?? 0) < classANIMs.length) {
     return {
       ok: false,
-      error: `Kapasitas ruang B (${roomB?.kapasitas ?? 0}) tidak cukup untuk Kelas A (${classANIMs.length} mahasiswa)`,
+      error: `Room B capacity (${roomB?.kapasitas ?? 0}) insufficient for Class A (${classANIMs.length} students)`,
     };
   }
-  // 4b. Setiap NIM Kelas A bebas bentrok di waktu Kelas B.
+  // 4b. Every Class A NIM free of conflicts at Class B time.
   for (const nim of classANIMs) {
     if ((ctx.student.get(nim) ?? 0n) & ~excludeMask & targetMaskA) {
-      return { ok: false, error: `NIM ${nim} (Kelas A) bentrok KRS di slot waktu Kelas B` };
+      return { ok: false, error: `NIM ${nim} (Class A) has KRS conflict at Class B time slot` };
     }
   }
-  // 4c. Dosen A bebas di waktu Kelas B.
+  // 4c. Lecturer A free at Class B time.
   if (lecturerA && (ctx.lecturer.get(lecturerA) ?? 0n) & ~excludeMask & targetMaskA) {
-    return { ok: false, error: `Dosen A (${lecturerA}) bentrok jadwal di slot waktu Kelas B` };
+    return {
+      ok: false,
+      error: `Lecturer A (${lecturerA}) has schedule conflict at Class B time slot`,
+    };
   }
 
-  // 5. Mirror: Kelas B -> waktu Kelas A.
+  // 5. Mirror: Class B -> Class A time.
   const roomA = ctx.roomById.get(slotA.roomId);
   if (!roomA || (roomA.kapasitas ?? 0) < classBNIMs.length) {
     return {
       ok: false,
-      error: `Kapasitas ruang A (${roomA?.kapasitas ?? 0}) tidak cukup untuk Kelas B (${classBNIMs.length} mahasiswa)`,
+      error: `Room A capacity (${roomA?.kapasitas ?? 0}) insufficient for Class B (${classBNIMs.length} students)`,
     };
   }
   for (const nim of classBNIMs) {
     if ((ctx.student.get(nim) ?? 0n) & ~excludeMask & targetMaskB) {
-      return { ok: false, error: `NIM ${nim} (Kelas B) bentrok KRS di slot waktu Kelas A` };
+      return { ok: false, error: `NIM ${nim} (Class B) has KRS conflict at Class A time slot` };
     }
   }
   if (lecturerB && (ctx.lecturer.get(lecturerB) ?? 0n) & ~excludeMask & targetMaskB) {
-    return { ok: false, error: `Dosen B (${lecturerB}) bentrok jadwal di slot waktu Kelas A` };
+    return {
+      ok: false,
+      error: `Lecturer B (${lecturerB}) has schedule conflict at Class A time slot`,
+    };
   }
 
-  // 6. SOFT_LOCK kedua slot (hanya setelah validasi cross-KRS lolos).
+  // 6. SOFT_LOCK both slots (only after cross-KRS validation passes).
   await lockSlot(slotA.roomId, slotA.dayOfWeek, Math.trunc(slotA.startMinute / 5), "");
   await lockSlot(slotB.roomId, slotB.dayOfWeek, Math.trunc(slotB.startMinute / 5), "");
 
-  // 7. Buat tiket swap.
+  // 7. Create swap ticket.
   const [inserted] = await db
     .insert(swapTickets)
     .values({
@@ -142,8 +148,8 @@ export async function requestSwap(params: SwapRequestParams): Promise<SwapResult
 }
 
 /**
- * Ambil id mata kuliah (tanpa part indeks) dari sessionId.
- * sessionId berbentuk "${kode_mk}|${nama_kelas}#p${partIndex}".
+ * Get course id (without part index) from sessionId.
+ * sessionId format: "${kode_mk}|${nama_kelas}#p${partIndex}".
  */
 function courseIdFromSessionId(sessionId: string): string | null {
   const idx = sessionId.lastIndexOf("#p");
@@ -154,8 +160,8 @@ function courseIdFromSessionId(sessionId: string): string | null {
 }
 
 /**
- * Lepas soft-lock pada kedua slot tiket jika ada. Setiap slot dibuka
- * independen (satu tidak ada tidak mencegah yang lain dibuka).
+ * Release soft-lock on both ticket slots if present. Each slot is unlocked
+ * independently (one missing does not prevent the other from being unlocked).
  */
 async function unlockTicketSlots(ticket: { slotAId: string; slotBId: string }) {
   const [slotA] = await db.select().from(scheduleSlots).where(eq(scheduleSlots.id, ticket.slotAId));
@@ -169,13 +175,12 @@ async function unlockTicketSlots(ticket: { slotAId: string; slotBId: string }) {
 }
 
 /**
- * Bangun map occupancy per NIM dan per dosen dari semua schedule_slots yang
- * terhubung dengan master_schedules berstatus PUBLISHED.
+ * Build occupancy map per NIM and per lecturer from all schedule_slots linked
+ * to PUBLISHED master_schedules.
  *
- * Sama logika dengan buildOccupancyMaps di reschedule.service.ts (tidak
- * diekspor, jadi diimplementasikan ulang di sini), difilter hanya ke jadwal
- * yang sudah dipublikasikan. Mengembalikan juga indeks course/NIM/ruangan yang
- * dibutuhkan validasi swap.
+ * Same logic as buildOccupancyMaps in reschedule.service.ts (not exported, so
+ * reimplemented here), filtered only to published schedules. Also returns the
+ * course/NIM/room indexes needed for swap validation.
  */
 async function buildSwapContext() {
   const [masterRows, slotRows, roomRows, courseRows, krsRows] = await Promise.all([
@@ -260,7 +265,7 @@ async function buildSwapContext() {
 }
 
 /**
- * Persetujuan timbal balik dari dosen mitra (Dosen B).
+ * Reciprocal consent from partner lecturer (Lecturer B).
  */
 export async function peerConsent(ticketId: string, consent: boolean): Promise<SwapResult> {
   const [ticket] = await db.select().from(swapTickets).where(eq(swapTickets.id, ticketId));
@@ -289,7 +294,7 @@ export async function peerConsent(ticketId: string, consent: boolean): Promise<S
 }
 
 /**
- * Persetujuan akhir dari Kaprodi.
+ * Final approval from the Head of Study Program.
  */
 export async function kaprodiApprove(ticketId: string, approve: boolean): Promise<SwapResult> {
   const [ticket] = await db.select().from(swapTickets).where(eq(swapTickets.id, ticketId));
@@ -309,7 +314,7 @@ export async function kaprodiApprove(ticketId: string, approve: boolean): Promis
     return { ok: true, ticketId, status: "REJECTED_BY_KAPRODI" };
   }
 
-  // APPROVED: lepas soft lock (swap permanen diterapkan oleh service lain).
+  // APPROVED: release soft lock (permanent swap applied by another service).
   await db.update(swapTickets).set({ status: "APPROVED" }).where(eq(swapTickets.id, ticketId));
 
   const [slotA] = await db.select().from(scheduleSlots).where(eq(scheduleSlots.id, ticket.slotAId));

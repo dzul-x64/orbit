@@ -182,10 +182,10 @@ const footer = css({
 });
 
 const flowItems: [string, string][] = [
-  ["Impor data", "Relasi akademik yang konsisten"],
-  ["Hasilkan jadwal", "Alokasi berbasis hard constraint"],
-  ["Tinjau & terbitkan", "Keputusan Kaprodi"],
-  ["Operasikan semester", "Reschedule dan swap"],
+  ["Import data", "Consistent academic relations"],
+  ["Generate schedule", "Hard constraint-based allocation"],
+  ["Review & publish", "Head of Study Program decision"],
+  ["Operate semester", "Reschedule and swap"],
 ];
 
 const flare = css({ animation: "breathe 6s ease-in-out infinite" });
@@ -205,10 +205,10 @@ export function Landing(props: { store: DemoStore }): JSX.Element {
     <>
       <header class={top}>
         <Logo />
-        <nav aria-label="Navigasi publik">
-          <a href="#system">Sistem</a>
+        <nav aria-label="Public navigation">
+          <a href="#system">System</a>
           <a href="#roles">Workspace</a>
-          <OrbitButton label="MASUK ↗" action="login" />
+          <OrbitButton label="LOGIN ↗" action="login" />
         </nav>
       </header>
       <main id="main" tabIndex={-1} class={pageEnter}>
@@ -217,55 +217,55 @@ export function Landing(props: { store: DemoStore }): JSX.Element {
           <SolarArt />
           <div class={cx(orbitalLabel, monoStyle)}>GL01 / ORBIT / ACADEMIC SYSTEM</div>
           <div class={copy}>
-            <div class={cx(eyebrow, monoStyle)}>Penjadwalan akademik · 01 / 04</div>
+            <div class={cx(eyebrow, monoStyle)}>Academic scheduling · 01 / 04</div>
             <h1 class={heading}>
-              <span class={headline}>SETIAP JADWAL.</span>
-              <span class={cx(headline, second)}>SATU ORBIT.</span>
+              <span class={headline}>EVERY SCHEDULE.</span>
+              <span class={cx(headline, second)}>ONE ORBIT.</span>
             </h1>
             <div class={slash} />
             <p class={lede}>
-              Satu sistem untuk menyusun, menyelaraskan, dan mengubah jadwal perkuliahan. Dari ruang
-              kelas hingga kalender personal.
+              One system to compose, align, and change class schedules. From classrooms to personal
+              calendars.
             </p>
             <div class={actions}>
-              <OrbitButton label="MASUK KE ORBIT ↗" action="login" />
+              <OrbitButton label="ENTER ORBIT ↗" action="login" />
               <a class={secondaryLink} href="#roles">
-                Jelajahi demo ↓
+                Explore demo ↓
               </a>
             </div>
           </div>
           <div class={heroFoot}>
-            <span>SIMULASI SISTEM / 01</span>
+            <span>SYSTEM SIMULATION / 01</span>
             <button type="button" data-action="motion">
-              Jeda gerak
+              Pause motion
             </button>
           </div>
         </section>
         <div class={strip}>
           three cells: <strong>0</strong>
-          <span>Toleransi bentrok · target</span>; <strong>16</strong>
-          <span>Minggu perkuliahan</span>; <strong>04</strong>
-          <span>Workspace terintegrasi</span>
+          <span>Conflict tolerance · target</span>; <strong>16</strong>
+          <span>Teaching weeks</span>; <strong>04</strong>
+          <span>Integrated workspaces</span>
         </div>
         <section class={section} id="roles">
           <div class={sectionTitle}>
             <div>
-              <Mono class={goldText}>01 / Ekosistem</Mono>
-              <h2>Empat peran. Satu sistem.</h2>
+              <Mono class={goldText}>01 / Ecosystem</Mono>
+              <h2>Four roles. One system.</h2>
             </div>
-            <p>Jelajahi empat akun simulasi terpisah. Setiap akun memiliki satu peran.</p>
+            <p>Explore four separate simulation accounts. Each account has one role.</p>
           </div>
           <RoleCards />
         </section>
         <section class={section} id="system">
           <div class={sectionTitle}>
             <div>
-              <Mono class={goldText}>02 / Siklus penjadwalan</Mono>
-              <h2>Dari data ke jadwal.</h2>
+              <Mono class={goldText}>02 / Scheduling cycle</Mono>
+              <h2>From data to schedule.</h2>
             </div>
             <p>
-              Impor atomik, optimasi deterministik, verifikasi, dan perubahan jadwal dalam satu
-              alur.
+              Atomic import, deterministic optimization, verification, and schedule changes in one
+              flow.
             </p>
           </div>
           <div class={flow}>
@@ -282,8 +282,8 @@ export function Landing(props: { store: DemoStore }): JSX.Element {
         </section>
       </main>
       <footer class={footer}>
-        <span>ORBIT / Prototipe desain interaktif</span>
-        <span>Data simulasi · Bukan sistem akademik aktif</span>
+        <span>ORBIT / Interactive design prototype</span>
+        <span>Simulation data · Not an active academic system</span>
       </footer>
     </>
   );
@@ -458,7 +458,7 @@ export function RoleCards(): JSX.Element {
               <h3>{r.name}</h3>
               <p>{r.desc}</p>
             </div>
-            <span class={arrow}>Buka demo ↗</span>
+            <span class={arrow}>Open demo ↗</span>
           </button>
         )}
       </For>

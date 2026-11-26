@@ -13,7 +13,7 @@ describe("POST /api/override/force-approve", () => {
         body: JSON.stringify({
           ticketId: "t1",
           type: "RESCHEDULE",
-          reason: "alasan darurat yang cukup panjang",
+          reason: "a sufficiently long emergency reason",
           version: 1,
         }),
       }),

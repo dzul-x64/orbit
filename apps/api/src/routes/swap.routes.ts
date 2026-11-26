@@ -39,7 +39,7 @@ export function createSwapRoutes() {
     },
   );
 
-  // Peer consent endpoint (Dosen B)
+  // Peer consent endpoint (Lecturer B)
   authMacro(app, { roles: ["DOSEN"] }).post(
     "/peer-consent",
     async ({ body, set }) => {
@@ -58,7 +58,7 @@ export function createSwapRoutes() {
     },
   );
 
-  // Kaprodi approval
+  // Head of Study Program approval
   authMacro(app, { roles: ["KAPRODI"] }).post(
     "/kaprodi-approve",
     async ({ body, set }) => {

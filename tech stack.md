@@ -1,78 +1,78 @@
-Berikut adalah dokumen **Perencanaan Tech Stack & Arsitektur Sistem Lengkap** untuk proyek **ORBIT (_Operational Rescheduling & Batch Instruction Timetabling_)**, yang telah diselaraskan sepenuhnya dengan _Golden Standard_, aturan akademik ITERA, serta integrasi **Panda CSS** untuk _type-safety_ murni.
+Here is the **Complete Tech Stack & System Architecture Plan** document for project **ORBIT (_Operational Rescheduling & Batch Instruction Timetabling_)**, fully aligned with _Golden Standard_, ITERA academic rules, and **Panda CSS** integration for pure _type-safety_.
 
 ---
 
-# BLUEPRINT ARSITEKTUR & TECH STACK: SISTEM ORBIT
+# ARCHITECTURE BLUEPRINT & TECH STACK: ORBIT SYSTEM
 
-**Versi:** 1.0-PROD  
-**Dokumen Acuan:** SKPL GL01 ITERA, Golden Standard TypeScript Engineering  
-**Pola Arsitektur:** Functional Core, Imperative Shell (FC/IS) & Clean Architecture 4-Ring Model
+**Version:** 1.0-PROD  
+**Reference Document:** SKPL GL01 ITERA, Golden Standard TypeScript Engineering  
+**Architecture Pattern:** Functional Core, Imperative Shell (FC/IS) & Clean Architecture 4-Ring Model
 
 ---
 
-## 1. Prinsip Desain & Rekayasa Inti
+## 1. Core Design & Engineering Principles
 
-1. **Zero-Tolerance Invariant Enforcement:** Seluruh batasan akademik (_hard constraints_: bentrok 0%, SKS diskrit 50m/170m, buffer ruangan 15m, blackout windows, dan pemecahan SKS >3) dikunci di level komputasi bitwise sebelum menyentuh basis data.
-2. **Functional Core, Imperative Shell (FC/IS):** Logika solver deterministik dan kalkulator bentrok 100% murni (_pure mathematical functions_, 0 I/O, tanpa dependensi framework/DB). Seluruh I/O, transaksi basis data, dan HTTP berada di _Imperative Shell_.
-3. **End-to-End Type-Safety Tanpa String Literals:** Validasi runtime backend menggunakan **TypeBox**, query basis data menggunakan **Drizzle ORM**, dan styling frontend menggunakan **Panda CSS** (berbasis _codegen_ TypeScript murni, tanpa string class tak bertipe).
+1. **Zero-Tolerance Invariant Enforcement:** All academic constraints (_hard constraints_: 0% conflict, discrete SKS 50m/170m, 15m room buffer, blackout windows, and SKS >3 splitting) are locked at bitwise compute level before touching the database.
+2. **Functional Core, Imperative Shell (FC/IS):** Deterministic solver logic and 100% pure conflict calculator (_pure mathematical functions_, 0 I/O, without framework/DB dependencies). All I/O, database transactions, and HTTP reside in the _Imperative Shell_.
+3. **End-to-End Type-Safety Without String Literals:** Backend runtime validation uses **TypeBox**, database queries use **Drizzle ORM**, and frontend styling uses **Panda CSS** (pure TypeScript-based _codegen_, without untyped string classes).
 4. **Defensive Concurrency & Non-Blocking Reactivity:**
    - Backend: _Optimistic Locking_ (`version` integer) + _SHA-256 Idempotency Engine_.
-   - Frontend: _Fine-Grained Reactivity_ SolidJS (_Zero Virtual DOM_) dengan _Signal Isolation_ (`untrack()`, `on({ defer: true })`).
-5. **Guard Clauses Only (Biome Standard):** Kontrol alur kode datar (_flat control flow_), zero `if-else`, zero _unawaited_ `forEach`, dan zero _parameter mutation_.
+   - Frontend: _Fine-Grained Reactivity_ SolidJS (_Zero Virtual DOM_) with _Signal Isolation_ (`untrack()`, `on({ defer: true })`).
+5. **Guard Clauses Only (Biome Standard):** Flat code control flow (_flat control flow_), zero `if-else`, zero _unawaited_ `forEach`, and zero _parameter mutation_.
 
 ---
 
-## 2. Spesifikasi Matriks Tech Stack Terpadu
+## 2. Integrated Tech Stack Matrix Specification
 
 ```
 +--------------------------------------------------------------------------------------------------+
 |                                    ORBIT FULL-STACK TIERS                                        |
 +---------------------+-------------------------------+--------------------------------------------+
-| TIER                | TEKNOLOGI                     | PERAN & KARAKTERISTIK TEKNIS               |
+| TIER                | TECHNOLOGY                  | ROLE & TECHNICAL CHARACTERISTICS           |
 +---------------------+-------------------------------+--------------------------------------------+
-| Runtime Engine      | Bun v1.4+                     | Native TS execution, sub-ms test runner,   |
-|                     |                               | native Argon2id & Web Crypto primitives.   |
+| Runtime Engine      | Bun v1.4+                   | Native TS execution, sub-ms test runner,   |
+|                     |                             | native Argon2id & Web Crypto primitives.   |
 +---------------------+-------------------------------+--------------------------------------------+
-| Bahasa & Kompiler   | TypeScript v5.x/6.x           | Super-strict tier (noUncheckedIndexedAccess|
-|                     |                               | exactOptionalPropertyTypes, zero any).     |
+| Language & Compiler | TypeScript v5.x/6.x         | Super-strict tier (noUncheckedIndexedAccess|
+|                     |                             | exactOptionalPropertyTypes, zero any).     |
 +---------------------+-------------------------------+--------------------------------------------+
-| Backend Framework   | ElysiaJS v1.4+                | High-throughput HTTP API, RBAC macro guard,|
-|                     |                               | Server-Sent Events (SSE) notification.     |
+| Backend Framework   | ElysiaJS v1.4+              | High-throughput HTTP API, RBAC macro guard,|
+|                     |                             | Server-Sent Events (SSE) notification.     |
 +---------------------+-------------------------------+--------------------------------------------+
-| Schema Validation   | TypeBox v0.34+                | Single Source of Truth DTO & payload SSE.  |
+| Schema Validation   | TypeBox v0.34+              | Single Source of Truth DTO & payload SSE.  |
 +---------------------+-------------------------------+--------------------------------------------+
-| Basis Data Relasional| MariaDB v12.x / v13.x        | InnoDB Engine, ACID, Row-Level Locking,    |
-|                     | (Rolling Stable GA)           | utf8mb4_unicode_ci collation.             |
+| Relational Database | MariaDB v12.x / v13.x       | InnoDB Engine, ACID, Row-Level Locking,    |
+|                     | (Rolling Stable GA)         | utf8mb4_unicode_ci collation.             |
 +---------------------+-------------------------------+--------------------------------------------+
-| ORM & Migrasi       | Drizzle ORM v0.45+            | Type-safe SQL builder, connection pool via |
-|                     | Drizzle Kit v0.31+            | mysql2/promise, ON DELETE RESTRICT schema. |
+| ORM & Migration     | Drizzle ORM v0.45+          | Type-safe SQL builder, connection pool via |
+|                     | Drizzle Kit v0.31+          | mysql2/promise, ON DELETE RESTRICT schema. |
 +---------------------+-------------------------------+--------------------------------------------+
-| Frontend UI Engine  | SolidJS v1.9+                 | Zero-VDOM, fine-grained DOM compilation,   |
-|                     |                               | 0 ms reconciliation overhead.              |
+| Frontend UI Engine  | SolidJS v1.9+               | Zero-VDOM, fine-grained DOM compilation,   |
+|                     |                             | 0 ms reconciliation overhead.              |
 +---------------------+-------------------------------+--------------------------------------------+
-| Styling & Design    | Panda CSS v2.x (Latest)       | Zero-runtime CSS-in-JS, compile-time type- |
-|                     | (@pandacss/vite, jsx: solid)  | safe tokens & recipes (cva), Biome-ready.  |
+| Styling & Design    | Panda CSS v2.x (Latest)     | Zero-runtime CSS-in-JS, compile-time type- |
+|                     | (@pandacss/vite, jsx: solid)| safe tokens & recipes (cva), Biome-ready.  |
 +---------------------+-------------------------------+--------------------------------------------+
-| Build Tool & Client | Vite v6.x                     | ESM Bundler, relative pathing (base: './') |
+| Build Tool & Client | Vite v6.x                   | ESM Bundler, relative pathing (base: './') |
 +---------------------+-------------------------------+--------------------------------------------+
-| Linter & Formatter  | Biome v2.x                    | Rust-based sub-100ms linter, anti-race     |
-|                     |                               | condition, guard-clause enforcement.       |
+| Linter & Formatter  | Biome v2.x                  | Rust-based sub-100ms linter, anti-race     |
+|                     |                             | condition, guard-clause enforcement.       |
 +---------------------+-------------------------------+--------------------------------------------+
-| Task Runner & CI    | Task (Taskfile.yml) 3.x       | 2-Way CI Bridge (5-Gate Master Pipeline).  |
+| Task Runner & CI    | Task (Taskfile.yml) 3.x     | 2-Way CI Bridge (5-Gate Master Pipeline).  |
 +---------------------+-------------------------------+--------------------------------------------+
-| Container Engine    | OCI (Podman / Docker)         | Multi-stage non-root container runner.     |
+| Container Engine    | OCI (Podman / Docker)       | Multi-stage non-root container runner.     |
 +--------------------------------------------------------------------------------------------------+
 ```
 
 ---
 
-## 3. Topologi Sistem & Aliran Data
+## 3. System Topology & Data Flow
 
 ```
 [ BROWSER CLIENT: Desktop / Tablet / Smartphone ]
-       │
-       │ HTTPS / TLS 1.3 (JSON REST API + SSE)
-       ▼
+        │
+        │ HTTPS / TLS 1.3 (JSON REST API + SSE)
+        ▼
 ┌─────────────────────────────────────────────────────────────────────────────────┐
 │ ELYSIAJS HTTP & SSE GATEWAY (Port 3000)                                         │
 │ ├─ CORS & Security Headers (TLS 1.3)                                            │
@@ -92,51 +92,51 @@ Berikut adalah dokumen **Perencanaan Tech Stack & Arsitektur Sistem Lengkap** un
          │ Calls                                                    │ Trigger
          ▼                                                          │
 ┌──────────────────────────────────────┐                ┌───────────┴─────────────┐
-│ FUNCTIONAL CORE (Pure Logic, 0 I/O)  │                │ PERSISTENCE LAYER       │
-│ ├─ 660-bit BigInt Bitmask Engine     │──Validates────►│ MariaDB (InnoDB Engine) │
-│ ├─ Mulberry32 PRNG (Fixed Seed)      │                │ ├─ Master Curriculum    │
-│ ├─ Static Conflict Graph (KRS NIMs)  │◄──Read/Write───│ ├─ Schedules & Slots    │
-│ ├─ SKS Splitter (2+2, 3+2 logic)     │                │ ├─ Reschedule/Swap (v)  │
-│ └─ CSP Backtracking + MRV Heuristic  │                │ └─ Idempotency Records  │
-└──────────────────────────────────────┘                └─────────────────────────┘
+│ FUNCTIONAL CORE (Pure Logic, 0 I/O)  │──Validates────►│ MariaDB (InnoDB Engine) │
+│ ├─ 660-bit BigInt Bitmask Engine     │                │ ├─ Master Curriculum    │
+│ ├─ Mulberry32 PRNG (Fixed Seed)      │◄──Read/Write───│ ├─ Schedules & Slots    │
+│ ├─ Static Conflict Graph (KRS NIMs)  │                │ ├─ Reschedule/Swap (v)  │
+│ ├─ SKS Splitter (2+2, 3+2 logic)     │                │ └─ Idempotency Records  │
+│ └─ CSP Backtracking + MRV Heuristic  │                └─────────────────────────┘
+└──────────────────────────────────────┘
 ```
 
 ---
 
-## 4. Arsitektur Backend (FC/IS Tier)
+## 4. Backend Architecture (FC/IS Tier)
 
 ### A. Functional Core (`apps/api/src/domain/`)
 
-Modul ini dilarang keras mengimpor I/O atau basis data. Semua input adalah parameter murni.
+This module must not import I/O or database modules. All inputs are pure parameters.
 
 - **`solver/bitmask.ts`**:
-  - Mengonversi waktu operasional (Senin–Jumat, 07.00–18.00 WIB) ke dalam **660 bit diskrit** (1 tick = 5 menit, 132 tick/hari).
-  - Operasi bentrok $O(1)$ di level CPU: `(maskA & maskB) !== 0n`.
-  - Invarian Buffer 15 menit: Reservasi ruangan otomatis menambahkan 3 tick ekstra (`durationTicks + 3`).
+  - Converts operating hours (Mon–Fri, 07.00–18.00 WIB) into **660 discrete bits** (1 tick = 5 minutes, 132 ticks/day).
+  - Conflict operation $O(1)$ at CPU level: `(maskA & maskB) !== 0n`.
+  - 15-minute Buffer Invariant: Room reservation automatically adds 3 extra ticks (`durationTicks + 3`).
 - **`solver/prng.ts`**:
-  - Algoritma **Mulberry32** dengan input `seed: number` untuk menjamin reproduktifitas alokasi 100% konsisten.
+  - **Mulberry32** algorithm with `seed: number` input to guarantee 100% consistent allocation reproducibility.
 - **`solver/graph.ts`**:
-  - Membangun _Adjacency Conflict Graph_ biner antara sesi kuliah berdasarkan irisan dosen dan irisan KRS mahasiswa (NIM).
+  - Builds a binary _Adjacency Conflict Graph_ between class sessions based on lecturer intersection and student KRS (NIM) intersection.
 - **`invariants/sks-splitter.ts`**:
-  - Memecah mata kuliah > 3 SKS secara otomatis (4 SKS $\to$ 2+2, 5 SKS $\to$ 3+2) dan menyematkan tag `siblingId` agar dilarang dijadwalkan pada hari yang sama.
+  - Automatically splits courses > 3 SKS (4 SKS → 2+2, 5 SKS → 3+2) and embeds `siblingId` tag to prohibit scheduling on the same day.
 - **`invariants/blackout.ts`**:
-  - Mengompilasi `BLACKOUT_MASK` konstan (Senin–Kamis 12.00–13.00, Jumat 11.30–13.30).
+  - Compiles constant `BLACKOUT_MASK` (Mon–Thu 12.00–13.00, Fri 11.30–13.30).
 
 ### B. Imperative Shell (`apps/api/src/services/` & `routes/`)
 
 - **`services/import.service.ts`**:
-  - Memvalidasi spreadsheet via TypeBox.
-  - Menjalankan _Strict Atomic Transaction_: Jika ditemukan 1 baris cacat, seluruh commit dibatalkan total (`ROLLBACK`).
+  - Validates spreadsheet via TypeBox.
+  - Runs _Strict Atomic Transaction_: If 1 defective row is found, entire commit is rolled back totally (`ROLLBACK`).
 - **`services/reschedule.service.ts`**:
-  - Menghitung rekomendasi slot kosong ($\le 2.0$ detik) dengan melakukan bitwise OR terhadap bitmask seluruh mahasiswa di kelas terkait.
-  - Mengelola `SOFT_LOCK` dengan TTL 15 menit untuk mengunci slot sementara saat dosen memilih rekomendasi.
+  - Calculates empty slot recommendations ($\le 2.0$ s) by performing bitwise OR on bitmasks of all students in the related class.
+  - Manages `SOFT_LOCK` with 15-minute TTL to temporarily lock a slot while the lecturer selects a recommendation.
 - **`services/sla-worker.service.ts`**:
-  - Background worker yang mengevaluasi seluruh tiket berstatus `WAITING_APPROVAL`.
-  - Tepat pukul **00.00 WIB pada hari pelaksanaan (H-0)**, tiket yang belum disetujui Kaprodi diubah otomatis menjadi `AUTO_EXPIRED`.
+  - Background worker that evaluates all tickets with status `WAITING_APPROVAL`.
+  - Exactly at **00.00 WIB on execution day (H-0)**, tickets not yet approved by the Head of Study Program are automatically changed to `AUTO_EXPIRED`.
 
 ---
 
-## 5. Arsitektur Frontend: 4-Ring Clean Architecture (SolidJS + Panda CSS)
+## 5. Frontend Architecture: 4-Ring Clean Architecture (SolidJS + Panda CSS)
 
 ```
         +------------------------------------------------------------+
@@ -158,26 +158,26 @@ Modul ini dilarang keras mengimpor I/O atau basis data. Semua input adalah param
 
 ### Ring 0: Domain (`apps/web/src/domain/`)
 
-- Mendefinisikan tipe murni tanpa ketergantungan framework: `TimeSlot`, `CourseSession`, `Room`, `ClashReport`, `UserRole`.
-- Konstanta ukuran grid: `START_HOUR = 7`, `END_HOUR = 18`, `DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"]`.
+- Defines pure types without framework dependencies: `TimeSlot`, `CourseSession`, `Room`, `ClashReport`, `UserRole`.
+- Grid size constants: `START_HOUR = 7`, `END_HOUR = 18`, `DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]`.
 
 ### Ring 1: Services (`apps/web/src/services/`)
 
-- **`clash-sensor.ts`**: Komputasi bitmask di sisi client. Saat pengguna men-_drag_ kartu kelas `UNASSIGNED`, sensor ini memvalidasi bentrok ke slot target secara lokal ($0\text{ ms}$ delay) tanpa menembak HTTP API.
-- **`grid-calculator.ts`**: Mengonversi jam mulai dan durasi menit ke dalam koordinat baris CSS Grid (`grid-row-start`, `grid-row-end`).
+- **`clash-sensor.ts`**: Client-side bitmask computation. When the user drags an `UNASSIGNED` class card, this sensor validates conflicts with the target slot locally ($0\text{ ms}$ delay) without calling the HTTP API.
+- **`grid-calculator.ts`**: Converts start time and duration in minutes to CSS Grid row coordinates (`grid-row-start`, `grid-row-end`).
 
 ### Ring 2: Infrastructure (`apps/web/src/infrastructure/`)
 
-- **`api-client.ts`**: Wrapper fetch dengan injeksi otomatis token JWT dan header `Idempotency-Key` (UUIDv4) pada setiap mutasi POST/PUT.
-- **`sse-client.ts`**: Adapter `EventSource` dengan _auto-reconnect_ dan _exponential backoff_ untuk menangkap siaran perubahan jadwal.
+- **`api-client.ts`**: Fetch wrapper with automatic JWT token injection and `Idempotency-Key` header (UUIDv4) on every POST/PUT mutation.
+- **`sse-client.ts`**: `EventSource` adapter with _auto-reconnect_ and _exponential backoff_ to receive schedule change broadcasts.
 
 ### Ring 3: Presentation (`apps/web/src/presentation/`)
 
-- **Komponen Kalender Matriks (`TimeGrid.tsx`)**:
-  - Menggunakan CSS Grid murni via Panda CSS.
-  - **Signal Hygiene**: Menggunakan `untrack()` pada posisi drag dan `on(..., { defer: true })` agar pembaruan visual tidak memicu re-render pada seluruh 660 sel kalender.
+- **Matrix Calendar Component (`TimeGrid.tsx`)**:
+  - Uses pure CSS Grid via Panda CSS.
+  - **Signal Hygiene**: Uses `untrack()` on drag position and `on(..., { defer: true })` so visual updates do not trigger re-render across all 660 calendar cells.
 - **Panda CSS Type-Safe Recipes (`slot.recipe.ts`)**:
-  - Mengatur status visual komponen kalender dengan _zero-runtime overhead_.
+  - Manages calendar component visual states with _zero-runtime overhead_.
 
 ```typescript
 // apps/web/src/presentation/components/calendar/slot.recipe.ts
@@ -185,7 +185,7 @@ import { cva } from "@/styled-system/css";
 
 export const slotRecipe = cva({
   base: {
-    minHeight: "44px", // Aksesibilitas: Minimum mobile tap target
+    minHeight: "44px", // Accessibility: Minimum mobile tap target
     position: "relative",
     borderRadius: "sm",
     transition: "background-color 0.15s ease, border-color 0.15s ease",
@@ -230,16 +230,16 @@ export const slotRecipe = cva({
 
 ---
 
-## 6. Skema Basis Data Relasional & Persistensi (Drizzle ORM)
+## 6. Relational Database Schema & Persistence (Drizzle ORM)
 
-Skema relasional MariaDB dikonfigurasi dengan **Optimistic Locking** (`version`), penghapusan ketat (`ON DELETE RESTRICT`), dan tabel idempotensi.
+The MariaDB relational schema is configured with **Optimistic Locking** (`version`), strict deletion (`ON DELETE RESTRICT`), and idempotency tables.
 
 ```typescript
 // apps/api/src/db/schema/schedules.ts
 import { mysqlTable, varchar, int, timestamp, text, uniqueIndex } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
 
-// 1. Master Jadwal Perkuliahan
+// 1. Master Class Schedule
 export const masterSchedules = mysqlTable("master_schedules", {
   id: varchar("id", { length: 36 })
     .primaryKey()
@@ -253,7 +253,7 @@ export const masterSchedules = mysqlTable("master_schedules", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-// 2. Alokasi Slot Sesi Kuliah
+// 2. Class Session Slot Allocation
 export const scheduleSlots = mysqlTable("schedule_slots", {
   id: varchar("id", { length: 36 })
     .primaryKey()
@@ -263,13 +263,13 @@ export const scheduleSlots = mysqlTable("schedule_slots", {
     .references(() => masterSchedules.id, { onDelete: "restrict" }),
   sessionId: varchar("session_id", { length: 36 }).notNull(),
   roomId: varchar("room_id", { length: 36 }).notNull(),
-  dayOfWeek: int("day_of_week").notNull(), // 0 = Senin, ..., 4 = Jumat
-  startMinute: int("start_minute").notNull(), // Menit dari 07.00
+  dayOfWeek: int("day_of_week").notNull(), // 0 = Mon, ..., 4 = Fri
+  startMinute: int("start_minute").notNull(), // Minutes from 07.00
   durationMinutes: int("duration_minutes").notNull(),
   version: int("version").notNull().default(1),
 });
 
-// 3. Tiket Dynamic Reschedule
+// 3. Dynamic Reschedule Tickets
 export const rescheduleTickets = mysqlTable("reschedule_tickets", {
   id: varchar("id", { length: 36 })
     .primaryKey()
@@ -287,7 +287,7 @@ export const rescheduleTickets = mysqlTable("reschedule_tickets", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// 4. Tabel Idempotensi (Anti Double-Submission)
+// 4. Idempotency Table (Anti Double-Submission)
 export const idempotencyKeys = mysqlTable("idempotency_keys", {
   key: varchar("key", { length: 64 }).primaryKey(),
   requestHash: varchar("request_hash", { length: 64 }).notNull(),
@@ -299,11 +299,11 @@ export const idempotencyKeys = mysqlTable("idempotency_keys", {
 
 ---
 
-## 7. Pola Konkurensi & Keamanan
+## 7. Concurrency & Security Patterns
 
-### A. Alur Optimistic Locking (Pencegahan Rebutan Slot)
+### A. Optimistic Locking Flow (Slot Contention Prevention)
 
-Setiap mutasi jadwal (approval Kaprodi, eksekusi swap) memvalidasi kolom `version`:
+Every schedule mutation (Head of Study Program approval, swap execution) validates the `version` column:
 
 ```typescript
 export async function approveTicketAtomic(
@@ -320,36 +320,36 @@ export async function approveTicketAtomic(
     })
     .where(and(eq(rescheduleTickets.id, ticketId), eq(rescheduleTickets.version, currentVersion)));
 
-  // Guard Clause: Lempar 409 jika versi tidak cocok (sudah diubah transaksi lain)
+  // Guard Clause: Throw 409 if version does not match (already modified by another transaction)
   if (result.affectedRows === 0) {
     throw new AppError(
       "CONFLICT",
-      "Data telah dimodifikasi oleh proses lain. Silakan muat ulang.",
+      "Data has been modified by another process. Please reload.",
       409,
     );
   }
 }
 ```
 
-### B. Alur Idempotensi 24 Jam (SHA-256)
+### B. 24-Hour Idempotency Flow (SHA-256)
 
-Setiap mutasi dari frontend wajib menyertakan header `Idempotency-Key`:
+Every frontend mutation must include the `Idempotency-Key` header:
 
-1. Hitung SHA-256 dari `METHOD + PATH + BODY`.
-2. Periksa basis data:
-   - Kunci ditemukan & hash cocok $\to$ Kembalikan respons tersimpan (_cached response_) secara instan.
-   - Kunci ditemukan & hash beda $\to$ Lempar HTTP 409 Conflict.
-   - Kunci baru $\to$ Jalankan mutasi dan simpan respons di tabel `idempotency_keys` dalam satu batas transaksi ACID.
+1. Compute SHA-256 of `METHOD + PATH + BODY`.
+2. Check database:
+   - Key found & hash matches → Return stored response (_cached response_) instantly.
+   - Key found & hash differs → Throw HTTP 409 Conflict.
+   - New key → Execute mutation and store response in `idempotency_keys` table within a single ACID transaction boundary.
 
 ---
 
-## 8. Struktur Direktori Proyek Monorepo Lengkap
+## 8. Complete Monorepo Project Directory Structure
 
 ```text
 orbit/
 ├── Taskfile.yml                         # 2-Way CI Bridge (5-Gate Engine)
-├── biome.json                           # Aturan Biome (guard clauses, noDelete, noForEach)
-├── typedoc.json                         # Validasi integritas dokumentasi kode API
+├── biome.json                           # Biome rules (guard clauses, noDelete, noForEach)
+├── typedoc.json                         # API code documentation integrity validation
 ├── compose.yaml                         # Multi-container local compose (MariaDB + API + Web)
 ├── package.json                         # Workspace monorepo definition
 │
@@ -368,21 +368,21 @@ orbit/
 │   │       │   │   ├── graph.ts         # Static conflict graph builder
 │   │       │   │   └── csp-solver.ts    # Backtracking, MRV heuristic, forward checking
 │   │       │   ├── invariants/
-│   │       │   │   ├── sks-splitter.ts  # Pemecahan SKS (>3 SKS)
-│   │       │   │   └── blackout.ts      # Jendela blackout (Dzuhur & Sholat Jumat)
+│   │       │   │   ├── sks-splitter.ts  # SKS splitting (>3 SKS)
+│   │       │   │   └── blackout.ts      # Blackout windows (Dzuhur & Friday Prayer)
 │   │       │   └── parser/
-│   │       │       └── sheet-schema.ts  # TypeBox schema untuk file spreadsheet
+│   │       │       └── sheet-schema.ts  # TypeBox schema for spreadsheet files
 │   │       ├── services/                # IMPERATIVE SHELL
-│   │       │   ├── solver.service.ts    # Pemuat DB, orkestrator solver, penyimpan draft
-│   │       │   ├── import.service.ts    # SheetJS parser dengan transaksi atomik all-or-nothing
-│   │       │   ├── reschedule.service.ts# Rekomendasi slot bebas bentrok & soft-lock
+│   │       │   ├── solver.service.ts    # DB loader, solver orchestrator, draft storage
+│   │       │   ├── import.service.ts    # SheetJS parser with atomic all-or-nothing transaction
+│   │       │   ├── reschedule.service.ts# Conflict-free slot recommendation & soft-lock
 │   │       │   ├── swap.service.ts      # Mutual Consent state machine
 │   │       │   └── sla-worker.service.ts# H-1 background worker (AUTO_EXPIRED cron)
 │   │       ├── db/                      # PERSISTENCE LAYER
 │   │       │   ├── index.ts             # mysql2 connection pool & Drizzle client
-│   │       │   ├── migrate.ts           # Runner migrasi Drizzle
-│   │       │   ├── seed.ts              # Seeder data pengujian awal
-│   │       │   └── schema/              # Definisi tabel Drizzle ORM
+│   │       │   ├── migrate.ts           # Drizzle migration runner
+│   │       │   ├── seed.ts              # Initial test data seeder
+│   │       │   └── schema/              # Drizzle ORM table definitions
 │   │       │       ├── master.ts        # rooms, courses, lecturers, students
 │   │       │       ├── schedules.ts     # master_schedules, schedule_slots
 │   │       │       ├── tickets.ts       # reschedule_tickets, swap_tickets
@@ -391,9 +391,9 @@ orbit/
 │   │           ├── auth.routes.ts       # Dual JWT, Argon2id
 │   │           ├── solver.routes.ts     # Generate & unassigned allocation
 │   │           ├── import.routes.ts     # Upload & parse Excel/CSV
-│   │           ├── reschedule.routes.ts # Permohonan kuliah pengganti
-│   │           ├── swap.routes.ts       # Pertukaran jadwal dosen
-│   │           ├── approval.routes.ts   # Dasbor verifikasi Kaprodi
+│   │           ├── reschedule.routes.ts # Makeup class requests
+│   │           ├── swap.routes.ts       # Lecturer schedule swap
+│   │           ├── approval.routes.ts   # Head of Study Program verification dashboard
 │   │           └── events.routes.ts     # SSE stream (/events/stream)
 │   │
 │   └── web/                             # FRONTEND CLIENT (SolidJS + Panda CSS + Vite)
@@ -407,25 +407,25 @@ orbit/
 │           ├── index.tsx                # Bootstrap & root router
 │           ├── index.css                # @layer preflight, base, tokens, recipes
 │           ├── domain/                  # RING 0: DOMAIN LAYER
-│           │   ├── models.ts            # Tipe antarmuka murni
-│           │   └── constants.ts         # Dimensi kalender, label hari
+│           │   ├── models.ts            # Pure interface types
+│           │   └── constants.ts         # Calendar dimensions, day labels
 │           ├── services/                # RING 1: SERVICES LAYER
 │           │   ├── clash-sensor.ts      # Client-side 660-bit bitmask evaluator
-│           │   ├── grid-calculator.ts   # Koordinat CSS Grid time-grid
-│           │   └── time-formatter.ts    # Formatter SKS diskrit
+│           │   ├── grid-calculator.ts   # CSS Grid time-grid coordinates
+│           │   └── time-formatter.ts    # Discrete SKS formatter
 │           ├── infrastructure/          # RING 2: INFRASTRUCTURE LAYER
-│           │   ├── api-client.ts        # Fetch client dengan Idempotency-Key
+│           │   ├── api-client.ts        # Fetch client with Idempotency-Key
 │           │   ├── sse-client.ts        # EventSource consumer
 │           │   └── storage.ts           # Token storage
 │           └── presentation/            # RING 3: PRESENTATION LAYER
 │               ├── components/
 │               │   ├── calendar/
-│               │   │   ├── TimeGrid.tsx # Grid kalender responsif
-│               │   │   ├── GridCell.tsx # Slot waktu
+│               │   │   ├── TimeGrid.tsx # Responsive calendar grid
+│               │   │   ├── GridCell.tsx # Time slot
 │               │   │   ├── slot.recipe.ts # Panda CSS CVA recipe
-│               │   │   └── Card.tsx     # Kartu sesi draggable
+│               │   │   └── Card.tsx     # Draggable session card
 │               │   ├── unassigned/
-│               │   │   └── Drawer.tsx   # Laci kelas unassigned
+│               │   │   └── Drawer.tsx   # Unassigned class drawer
 │               │   └── modals/
 │               │       ├── Reschedule.tsx
 │               │       └── DirectSwap.tsx
@@ -441,9 +441,9 @@ orbit/
 
 ---
 
-## 9. Automasi Verifikasi Master (`Taskfile.yml`)
+## 9. Master Verification Automation (`Taskfile.yml`)
 
-Implementasi **2-Way CI Bridge** yang menyatukan verifikasi lokal dan _cloud runner_ (GitHub Actions) tanpa disparitas perintah:
+The **2-Way CI Bridge** implementation unifies local verification and _cloud runner_ (GitHub Actions) without command disparity:
 
 ```yaml
 version: "3"
@@ -505,7 +505,7 @@ tasks:
       - bun x typedoc
 
   ci:
-    desc: "Master Verification Pipeline (Menjalankan seluruh 5 Gerbang)"
+    desc: "Master Verification Pipeline (Running all 5 Gates)"
     cmds:
       - task: typecheck
       - task: lint
@@ -516,44 +516,42 @@ tasks:
 
 ---
 
-## 10. Keputusan Backend Terkonfirmasi (Addendum)
+## 10. Confirmed Backend Decisions (Addendum)
 
-Keputusan teknis berikut disepakati dan **wajib dipatuhi** seluruh implementasi backend (menggantikan ambiguitas pada dokumen sebelumnya):
+The following technical decisions are agreed upon and **must be followed** by all backend implementations (superseding ambiguities in previous documents):
 
-| #   | Topik                                  | Keputusan                                                                                                                                                                             | Dampak Implementasi                                                                    |
+| #   | Topic                                  | Decision                                                                                                                                                                             | Implementation Impact                                                                    |
 | :-- | :------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------- |
-| 1   | Zona waktu server                      | Server berjalan di **UTC**; seluruh timestamp disimpan UTC. Konversi ke WIB (UTC+7) hanya pada batas presentasi/SLA. Cron SLA mengevaluasi `00:00 WIB` = `17:00 UTC hari sebelumnya`. | `sla-worker.service.ts` menghitung cutoff dalam UTC; kolom `target_date` disimpan UTC. |
-| 2   | Autentikasi SSE                        | Gunakan **endpoint penerbitan short-lived SSE token** terpisah (`POST /api/events/sse-token`, TTL pendek) alih-alih token di query string. `EventSource` memakai token tersebut.      | `events.routes.ts` + `sse-client.ts`; token tidak masuk log akses.                     |
-| 3   | Persistensi preferensi dosen (660-bit) | Simpan sebagai **string desimal BigInt di kolom `TEXT`** (`dosen_preferences.unavailable_mask TEXT`). Di-parse ke `BigInt` saat load untuk operasi bitwise O(1).                      | Skema Drizzle menambah kolom `TEXT`; service mem-parse/stringify.                      |
-| 4   | Refresh token                          | Tabel **`refresh_tokens`** (id, user_id FK, token_hash, expires_at, revoked_at, created_at) untuk revocation & rotasi. Access token 12 jam, refresh 3 hari.                           | Skema Drizzle `refresh_tokens`; auth service rotasi + revoke.                          |
-| 5   | Versi MariaDB                          | Pin **MariaDB 13.x** (rolling stable) untuk dev & produksi; InnoDB, `utf8mb4_unicode_ci`.                                                                                             | `compose.yaml` image `mariadb:13`; Drizzle mysql2 driver.                              |
-| 6   | Parser spreadsheet                     | Gunakan **SheetJS (`xlsx`)** untuk baca 4 sheet. Validasi TypeBox + FK + cek kapasitas kelas vs ruangan terbesar dilakukan penuh di memori sebelum transaksi DB.                      | `import.service.ts` dep `xlsx`; transaksi single ACID.                                 |
-| 7   | Solver — domain kosong                 | Jika domain kandidat sesi kosong sejak awal, **langsung masukkan ke `UNASSIGNED`** tanpa backtrack (guard clause sebelum loop kandidat).                                              | `csp-solver.ts` guard clause.                                                          |
-| 8   | Memory budget                          | Benchmark heap Bun (`≤512 MB`) dilakukan pada Sprint 5 sebelum klaim NFR-05; tidak diblokir sekarang.                                                                                 | Task `benchmark:memory` ditambahkan di Sprint 5.                                       |
-| 9   | Testing DB                             | Integration test memakai **MariaDB nyata via Podman container**, dijalankan dengan `bun test` dan env `DATABASE_URL`. Tidak menggunakan mock.                                         | `Containerfile` + `compose.yaml`; CI menyalakan service DB.                            |
+| 1   | Server time zone                       | Server runs on **UTC**; all timestamps stored in UTC. Conversion to WIB (UTC+7) only at presentation/SLA boundary. SLA cron evaluates `00.00 WIB` = `17.00 UTC previous day`. | `sla-worker.service.ts` computes cutoff in UTC; `target_date` column stored in UTC. |
+| 2   | SSE Authentication                     | Use a separate **short-lived SSE token issuance endpoint** (`POST /api/events/sse-token`, short TTL) instead of token in query string. `EventSource` uses that token.              | `events.routes.ts` + `sse-client.ts`; token does not enter access logs.                     |
+| 3   | Lecturer preference persistence (660-bit) | Store as **decimal BigInt string in `TEXT` column** (`lecturer_preferences.unavailable_mask TEXT`). Parsed to `BigInt` on load for O(1) bitwise operations.                      | Drizzle schema adds `TEXT` column; service parses/stringifies.                      |
+| 4   | Refresh token                          | Table **`refresh_tokens`** (id, user_id FK, token_hash, expires_at, revoked_at, created_at) for revocation & rotation. Access token 12 hours, refresh 3 days.                           | Drizzle schema `refresh_tokens`; auth service rotates + revokes.                          |
+| 5   | MariaDB version                        | Pin **MariaDB 13.x** (rolling stable) for dev & production; InnoDB, `utf8mb4_unicode_ci`.                                                                                             | `compose.yaml` image `mariadb:13`; Drizzle mysql2 driver.                              |
+| 6   | Spreadsheet parser                     | Use **SheetJS (`xlsx`)** to read 4 sheets. TypeBox + FK + class capacity vs largest room check fully in memory before DB transaction.                      | `import.service.ts` dep `xlsx`; single ACID transaction.                                 |
+| 7   | Solver — empty domain                  | If session candidate domain is empty from the start, **directly insert into `UNASSIGNED`** without backtracking (guard clause before candidate loop).                                              | `csp-solver.ts` guard clause.                                                          |
+| 8   | Memory budget                          | Bun heap benchmark (`≤512 MB`) performed in Sprint 5 before NFR-05 claim; not blocked now.                                                                                 | Task `benchmark:memory` added in Sprint 5.                                       |
+| 9   | Database testing                       | Integration tests use **real MariaDB via Podman container**, run with `bun test` and `DATABASE_URL` env. No mocks used.                                         | `Containerfile` + `compose.yaml`; CI starts DB service.                            |
 
 ---
 
-## 11. Keputusan Frontend Terkonfirmasi (Addendum)
+## 11. Confirmed Frontend Decisions (Addendum)
 
-Keputusan desain frontend berikut disepakati dan **wajib dipatuhi** seluruh implementasi UI (menggantikan ambiguitas pada dokumen sebelumnya):
+The following frontend design decisions are agreed upon and **must be followed** by all UI implementations (superseding ambiguities in previous documents):
 
-| #   | Topik                   | Keputusan                                                                                                                                                                                                                            | Dampak Implementasi                                                                  |
+| #   | Topic                   | Decision                                                                                                                                                                                                                            | Implementation Impact                                                                  |
 | :-- | :---------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------- |
-| 1   | Palet warna             | **Primary `#C0A146` (gold)**, **Secondary `#1F1A17` (ink)**, **Tertiary `#DA251C` (red)**. Token Panda: `orbit.gold`, `orbit.ink`, `orbit.red`.                                                                                      | `panda.config.ts` theme tokens; recipe `cva` memakai token ini.                      |
-| 2   | Estetika                | Gabungan **Persona 5** (sudut tajam, diagonal slashes, motif mask, tipografi bold condensed, motion dinamis) + **Orbit Planet** (deep space, starfield, orbital rings, glow).                                                        | Komponen UI memakai `clip-path` polygon, border angular, animasi CSS.                |
-| 3   | Aksesibilitas kontras   | **Token kontras teruji (WCAG AA)** untuk semua kombinasi warna termasuk state disabled/focus.                                                                                                                                        | Set token kontras di Panda; verifikasi dengan tool kontras.                          |
-| 4   | Animasi                 | "Banyak animasi" = transisi halaman, parallax starfield, rotasi orbital ring, staggered card entrance, drag-and-drop feedback. **Wajib hormati `prefers-reduced-motion`**. Hanya `transform`/`opacity`; tanpa library animasi berat. | CSS keyframes + SolidJS transitions; media query reduced-motion.                     |
-| 5   | Tipografi               | **Oxanium** (heading/label/angka) + **Inter** (body/teks panjang Indonesia) self-hosted. Teks Bahasa Indonesia baku (NFR-09) tetap terbaca via Inter body.                                                                           | `index.css` @font-face; bundle size audit.                                           |
-| 6   | Mode tema               | **Dark mode only** (cosmic). Tidak ada light mode.                                                                                                                                                                                   | Single theme; tidak perlu toggle.                                                    |
-| 7   | Ekspor PDF              | Template memakai palet **gold/ink/red + kosmik** (sama dengan UI). Tidak ada warna brand ITERA (hijau) karena tidak ada brand green ITERA.                                                                                           | `export.service.ts` template gold/ink/red.                                           |
-| 8   | Branding ITERA (NFR-10) | **Ditunda ke rilis enterprise** (scope note MVP). Token `itera.forest` **dicabut**; slot `OCCUPIED` memakai `orbit.gold`. UI theme & ekspor PDF memakai palet gold/ink/red + kosmik murni.                                           | `panda.config.ts` tanpa `itera.forest`; `slot.recipe.ts` OCCUPIED bg = `orbit.gold`. |
-| 9   | Recipe styling          | Gunakan **Panda CSS `cva`** untuk styling berbasis varian (type-safe, tanpa string class).                                                                                                                                           | `slot.recipe.ts` dan recipe lainnya memakai `cva`.                                   |
+| 1   | Color palette           | **Primary `#C0A146` (gold)**, **Secondary `#1F1A17` (ink)**, **Tertiary `#DA251C` (red)**. Panda tokens: `orbit.gold`, `orbit.ink`, `orbit.red`.                                                                                      | `panda.config.ts` theme tokens; recipe `cva` uses these tokens.                      |
+| 2   | Aesthetic               | Combination of **Persona 5** (sharp angles, diagonal slashes, mask motif, bold condensed typography, dynamic motion) + **Orbit Planet** (deep space, starfield, orbital rings, glow).                                                        | UI components use `clip-path` polygon, angular borders, CSS animations.                |
+| 3   | Contrast accessibility  | **WCAG AA tested contrast tokens** for all color combinations including disabled/focus state.                                                                                                                                        | Set contrast tokens in Panda; verify with contrast tool.                          |
+| 4   | Animation               | "Many animations" = page transitions, parallax starfield, orbital ring rotation, staggered card entrance, drag-and-drop feedback. **Must respect `prefers-reduced-motion`**. Only `transform`/`opacity`; no heavy animation libraries. | CSS keyframes + SolidJS transitions; media query reduced-motion.                     |
+| 5   | Typography              | **Oxanium** (heading/label/numbers) + **Inter** (body/long Indonesian text) self-hosted. Standard Indonesian text (NFR-09) remains readable via Inter body.                                                                           | `index.css` @font-face; bundle size audit.                                           |
+| 6   | Theme mode              | **Dark mode only** (cosmic). No light mode.                                                                                                                                                                                   | Single theme; no toggle needed.                                                    |
+| 7   | PDF Export              | Template uses **gold/ink/red + cosmic** palette (same as UI). No ITERA brand color (green) because there is no ITERA brand green.                                                                                           | `export.service.ts` template gold/ink/red.                                           |
+| 8   | ITERA Branding (NFR-10) | **Postponed to enterprise release** (MVP scope note). Token `itera.forest` **revoked**; slot `OCCUPIED` uses `orbit.gold`. UI theme & PDF export use pure gold/ink/red + cosmic palette.                                           | `panda.config.ts` without `itera.forest`; `slot.recipe.ts` OCCUPIED bg = `orbit.gold`. |
+| 9   | Recipe styling          | Use **Panda CSS `cva`** for variant-based styling (type-safe, no string classes).                                                                                                                                           | `slot.recipe.ts` and other recipes use `cva`.                                   |
 
-### Kesimpulan Perencanaan
+### Verified Design Properties
 
-Rancangan ini memastikan sistem **ORBIT**:
-
-1. **Memiliki Fondasi Logika yang Sangat Kuat**: Menggunakan mesin bitmask 660-bit deterministik di _Functional Core_, memastikan 0% bentrok dan pengujian sub-milidetik.
-2. **Sepenuhnya Type-Safe dari Database hingga CSS**: Mengeliminasi seluruh _string literals_ dengan kombinasi **Drizzle ORM** di database, **TypeBox** di API, dan **Panda CSS** di antarmuka.
-3. **Aman dari Concurrency Glitch**: _Optimistic Locking_ dan _Idempotency Keys_ melindungi sistem dari bentrok pertukaran jadwal di tengah semester aktif.
+1. **Deterministic Logic Core**: Uses a 660-bit bitmask engine in the _Functional Core_, ensuring 0% conflicts and sub-millisecond testing.
+2. **Database-to-CSS Type Safety**: Eliminates _string literals_ via **Drizzle ORM**, **TypeBox**, and **Panda CSS**.
+3. **Concurrency Safety**: _Optimistic Locking_ and _Idempotency Keys_ prevent schedule swap conflicts during an active semester.

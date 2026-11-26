@@ -42,7 +42,7 @@ export interface DispatchPayload {
   day?: number;
   courseIndex?: number;
   swap?: boolean;
-  scope?: "Insidental" | "Permanen";
+  scope?: "Incidental" | "Permanent";
   target?: string;
   ticketId?: number;
   decision?: boolean;
@@ -131,7 +131,8 @@ export function createDemoStore(): DemoStore {
         if (!(username in ROLES)) {
           setErrors({
             ...errors(),
-            username: "Gunakan nama salah satu akun demo: mahasiswa, dosen, kaprodi, atau baak.",
+            username:
+              "Use one of the demo account names: student, lecturer, study program head, or baak.",
           });
           break;
         }
@@ -147,14 +148,14 @@ export function createDemoStore(): DemoStore {
         const cur = state();
         const hasUnsaved =
           cur.role === "BAAK" &&
-          cur.page === "Jadwal" &&
+          cur.page === "Schedule" &&
           cur.staged.length > 0 &&
-          page !== "Jadwal";
+          page !== "Schedule";
         if (!hasUnsaved) {
           setState((prev) => ({ ...prev, page }));
           break;
         }
-        setSheet({ kind: "unsaved", title: "Perubahan belum disimpan" });
+        setSheet({ kind: "unsaved", title: "Changes not saved" });
         break;
       }
       case "leave": {
@@ -225,7 +226,7 @@ export function createDemoStore(): DemoStore {
         }
         setSheet({
           kind: isSwap ? "proposalSwap" : "proposalReschedule",
-          title: isSwap ? "Pertukaran jadwal" : "Perubahan jadwal",
+          title: isSwap ? "Schedule swap" : "Schedule change",
           courseIndex: i,
           swap: isSwap,
         });
@@ -243,13 +244,13 @@ export function createDemoStore(): DemoStore {
         const pending: Ticket = {
           id: Date.now(),
           name: `${c.n} — RA`,
-          type: (payload?.scope ?? "Insidental") as "Insidental" | "Permanen",
-          status: payload?.swap ? "Menunggu persetujuan mitra" : "Menunggu persetujuan",
+          type: (payload?.scope ?? "Incidental") as "Incidental" | "Permanent",
+          status: payload?.swap ? "Awaiting peer consent" : "Awaiting approval",
           from: `${DAYS[c.d]} · ${courseLabel(c)} · ${c.r}`,
           to: payload?.target ?? "",
         };
         setState((prev) => ({ ...prev, pending }));
-        setSheet({ kind: "preview", title: "Tinjau pengajuan" });
+        setSheet({ kind: "preview", title: "Review request" });
         break;
       }
       case "send": {
@@ -261,10 +262,10 @@ export function createDemoStore(): DemoStore {
           ...prev,
           tickets: [pending, ...prev.tickets],
           pending: null,
-          page: "Pengajuan",
+          page: "Requests",
         }));
         setSheet(null);
-        toast("Pengajuan demo dibuat.");
+        toast("Demo request created.");
         break;
       }
       case "ticket": {
@@ -289,21 +290,24 @@ export function createDemoStore(): DemoStore {
           break;
         }
         if (payload?.decision === false && !payload?.reason?.trim()) {
-          setErrors({ ...errors(), reason: "Isi alasan penolakan sebelum menolak pengajuan." });
+          setErrors({
+            ...errors(),
+            reason: "Enter a rejection reason before rejecting the request.",
+          });
           break;
         }
-        if (t.status === "Menunggu persetujuan mitra") {
-          toast("Tiket masih menunggu persetujuan mitra.");
+        if (t.status === "Awaiting peer consent") {
+          toast("Ticket still awaiting peer consent.");
           break;
         }
         setState((prev) => ({
           ...prev,
           tickets: prev.tickets.map((x) =>
-            x.id === id ? { ...x, status: payload?.decision ? "Disetujui" : "Ditolak" } : x,
+            x.id === id ? { ...x, status: payload?.decision ? "Approved" : "Rejected" } : x,
           ),
         }));
         setSheet(null);
-        toast("Keputusan demo dicatat.");
+        toast("Demo decision recorded.");
         break;
       }
       case "cancel": {
@@ -318,15 +322,15 @@ export function createDemoStore(): DemoStore {
         setState((prev) => ({
           ...prev,
           tickets: prev.tickets.map((x) =>
-            x.id === id ? { ...x, status: "Dibatalkan oleh pengaju" } : x,
+            x.id === id ? { ...x, status: "Cancelled by requester" } : x,
           ),
         }));
         setSheet(null);
-        toast("Pengajuan demo dibatalkan.");
+        toast("Demo request cancelled.");
         break;
       }
       case "history":
-        setSheet({ kind: "history", title: "Riwayat perubahan" });
+        setSheet({ kind: "history", title: "Change history" });
         break;
       case "preference": {
         const f = payload?.from;
@@ -342,7 +346,7 @@ export function createDemoStore(): DemoStore {
         ) {
           setErrors({
             ...errors(),
-            from: "Rentang harus valid: 07.00–18.00, interval 5 menit, dan mulai sebelum selesai.",
+            from: "Range must be valid: 07.00–18.00, 5-minute intervals, and start before end.",
           });
           break;
         }
@@ -350,22 +354,22 @@ export function createDemoStore(): DemoStore {
           ...prev,
           pref: [...prev.pref, `${payload.prefDay ?? ""} · ${f}–${t}`],
         }));
-        toast("Preferensi demo disimpan.");
+        toast("Demo preferences saved.");
         break;
       }
       case "notifications":
-        setSheet({ kind: "notifications", title: "Notifikasi" });
+        setSheet({ kind: "notifications", title: "Notifications" });
         break;
       case "read":
         setState((prev) => ({ ...prev, notesRead: true }));
         setSheet(null);
-        toast("Notifikasi ditandai dibaca.");
+        toast("Notifications marked as read.");
         break;
       case "profile":
-        setSheet({ kind: "profile", title: "Profil" });
+        setSheet({ kind: "profile", title: "Profile" });
         break;
       case "settings":
-        setSheet({ kind: "settings", title: "Pengaturan" });
+        setSheet({ kind: "settings", title: "Settings" });
         break;
       case "saveSettings": {
         const s = payload?.settings;
@@ -380,11 +384,11 @@ export function createDemoStore(): DemoStore {
           document.body.classList.toggle("no-ambient", s.ambient);
         }
         setSheet(null);
-        toast("Preferensi browser disimpan.");
+        toast("Browser preferences saved.");
         break;
       }
       case "export":
-        setSheet({ kind: "export", title: "Ekspor jadwal" });
+        setSheet({ kind: "export", title: "Export schedule" });
         break;
       case "print": {
         setSheet(null);
@@ -399,7 +403,7 @@ export function createDemoStore(): DemoStore {
           break;
         }
         const rows = COURSES.map((c) => [c.n, DAYS[c.d], courseLabel(c), c.r].join(","));
-        const content = `Mata kuliah,Hari,Waktu,Ruangan\n${rows.join("\n")}`;
+        const content = `Course,Day,Time,Room\n${rows.join("\n")}`;
         const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -412,14 +416,14 @@ export function createDemoStore(): DemoStore {
         break;
       }
       case "generator":
-        setSheet({ kind: "generator", title: "Generator jadwal" });
+        setSheet({ kind: "generator", title: "Schedule generator" });
         break;
       case "generate": {
         if (state().job) {
           break;
         }
         setState((prev) => ({ ...prev, job: true }));
-        setSheet({ kind: "generating", title: "Menyusun jadwal" });
+        setSheet({ kind: "generating", title: "Building schedule" });
         setTimeout(() => {
           setState((prev) => ({
             ...prev,
@@ -430,20 +434,20 @@ export function createDemoStore(): DemoStore {
             redo: [],
             review: false,
             published: false,
-            ...(prev.role === "BAAK" ? { page: "Beranda" } : {}),
+            ...(prev.role === "BAAK" ? { page: "Home" } : {}),
           }));
           setSheet(null);
-          toast("Simulasi selesai: 297 dari 300 sesi.");
+          toast("Simulation finished: 297 of 300 sessions.");
         }, 2200);
         break;
       }
       case "place": {
         const cur = state();
         if (cur.allocated + cur.staged.length >= 300) {
-          toast("Semua sesi sudah ditempatkan dalam contoh.");
+          toast("All sessions already placed in the sample.");
           break;
         }
-        setSheet({ kind: "place", title: "Penempatan sesi" });
+        setSheet({ kind: "place", title: "Session placement" });
         break;
       }
       case "stage": {
@@ -451,14 +455,14 @@ export function createDemoStore(): DemoStore {
         const s = payload?.placeSlot;
         const cur = state();
         if (!n) {
-          toast("Pilih sesi.");
+          toast("Select a session.");
           break;
         }
         if (s === undefined) {
           break;
         }
         if (cur.committed.includes(s) || cur.staged.includes(s)) {
-          toast("Slot sudah digunakan pada draf lokal.");
+          toast("Slot already used in local draft.");
           break;
         }
         setState((prev) => ({ ...prev, staged: [...prev.staged, `${n} → ${s}`], redo: [] }));
@@ -487,10 +491,10 @@ export function createDemoStore(): DemoStore {
       }
       case "saveDraft": {
         if (state().staged.length === 0) {
-          toast("Tidak ada perubahan lokal.");
+          toast("No local changes.");
           break;
         }
-        setSheet({ kind: "saveDraft", title: "Simpan draf" });
+        setSheet({ kind: "saveDraft", title: "Save draft" });
         break;
       }
       case "commitDraft": {
@@ -502,45 +506,45 @@ export function createDemoStore(): DemoStore {
           redo: [],
         }));
         setSheet(null);
-        toast("Draf lokal disimpan.");
+        toast("Local draft saved.");
         break;
       }
       case "submitMaster": {
         const cur = state();
         if (cur.allocated === 300 && cur.staged.length === 0) {
           setState((prev) => ({ ...prev, review: true }));
-          toast("Jadwal demo diajukan.");
+          toast("Demo schedule submitted.");
         }
         break;
       }
       case "masterReview":
-        setSheet({ kind: "masterReview", title: "Tinjau jadwal master" });
+        setSheet({ kind: "masterReview", title: "Review master schedule" });
         break;
       case "publish":
       case "revision": {
         setState((prev) => ({ ...prev, published: command === "publish", review: false }));
         setSheet(null);
         toast(
-          command === "publish" ? "Jadwal demo ditandai diterbitkan." : "Draf demo dikembalikan.",
+          command === "publish" ? "Demo schedule marked as published." : "Demo draft returned.",
         );
         break;
       }
       case "import":
-        setSheet({ kind: "import", title: "Impor atomik" });
+        setSheet({ kind: "import", title: "Atomic import" });
         break;
       case "validateImport":
-        setSheet({ kind: "validateImport", title: "Hasil validasi demo" });
+        setSheet({ kind: "validateImport", title: "Demo validation result" });
         break;
       case "importCommit":
         setSheet(null);
-        toast("Simulasi commit berhasil.");
+        toast("Commit simulation succeeded.");
         break;
       case "entity": {
         const idx = payload?.entityIndex;
         if (idx === undefined) {
           break;
         }
-        const titles = ["Ruangan", "Dosen", "Mata kuliah & kelas", "KRS Mahasiswa"];
+        const titles = ["Room", "Lecturer", "Courses & classes", "Student KRS"];
         if (idx < 0 || idx >= titles.length) {
           break;
         }

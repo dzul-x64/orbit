@@ -20,7 +20,7 @@ export function createTimeMask(
   return mask;
 }
 
-// Masker Ruangan mencakup Buffer Time 15 Menit di belakangnya
+// Room mask includes a 15-minute buffer after the session
 export function createRoomReservationMask(
   dayIndex: number,
   startTick: number,

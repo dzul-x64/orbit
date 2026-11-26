@@ -33,8 +33,8 @@ export function evaluateSlot(params: EvaluateSlotParams): EvaluateSlotResult {
     bufferRoomMask,
   } = params;
 
-  // bitmask untuk slot [startTick, startTick + durationTicks) pada hari `day`
-  // mask-mask adalah bitmask mingguan, jadi slot digeser oleh day * TICKS_PER_DAY.
+  // bitmask for slot [startTick, startTick + durationTicks) on `day`
+  // masks are weekly bitmasks, so the slot is shifted by day * TICKS_PER_DAY.
   const start = BigInt(day * TICKS_PER_DAY + startTick);
   const len = BigInt(durationTicks);
   const slotMask = ((1n << len) - 1n) << start;
@@ -49,18 +49,18 @@ export function evaluateSlot(params: EvaluateSlotParams): EvaluateSlotResult {
     return { state: "CLASH_DANGER", reason: "room_capacity" };
   }
 
-  // 3. ocupasi ruangan (dengan buffer jika disediakan)
+  // 3. room occupancy (with buffer if provided)
   const roomMask = bufferRoomMask ?? roomOccupancyMask;
   if ((slotMask & roomMask) !== 0n) {
     return { state: "CLASH_DANGER", reason: "room_occupied" };
   }
 
-  // 4. dosen
+  // 4. lecturer
   if ((slotMask & lecturerMask) !== 0n) {
     return { state: "CLASH_DANGER", reason: "lecturer_occupied" };
   }
 
-  // 5. setiap mahasiswa
+  // 5. each student
   for (const studentMask of studentMasks) {
     if ((slotMask & studentMask) !== 0n) {
       return { state: "CLASH_DANGER", reason: "student_occupied" };

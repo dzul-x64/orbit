@@ -89,11 +89,7 @@ export function FocusManager(props: { store: DemoStore }): JSX.Element {
     const off = props.store.motionOff();
     for (const node of document.querySelectorAll('[data-action="motion"]')) {
       const el = node as HTMLElement;
-      el.textContent = reduced
-        ? "Gerak minimal (perangkat)"
-        : off
-          ? "Lanjutkan gerak"
-          : "Jeda gerak";
+      el.textContent = reduced ? "Minimal motion (device)" : off ? "Resume motion" : "Pause motion";
       (el as HTMLButtonElement).disabled = reduced;
       el.setAttribute("aria-pressed", String(off || reduced));
     }

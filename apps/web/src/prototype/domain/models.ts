@@ -1,14 +1,14 @@
 export type Role = "MAHASISWA" | "DOSEN" | "KAPRODI" | "BAAK";
 
 export type DemoPage =
-  | "Jadwal"
-  | "Perubahan"
-  | "Lainnya"
-  | "Pengajuan"
-  | "Preferensi"
-  | "Persetujuan"
-  | "Statistik"
-  | "Beranda"
+  | "Schedule"
+  | "Changes"
+  | "Other"
+  | "Requests"
+  | "Preferences"
+  | "Approvals"
+  | "Statistics"
+  | "Home"
   | "Data"
   | "landing"
   | "login";
@@ -16,11 +16,11 @@ export type DemoPage =
 export type CalendarMode = "daily" | "weekly" | "agenda";
 
 export type TicketStatus =
-  | "Menunggu persetujuan"
-  | "Menunggu persetujuan mitra"
-  | "Disetujui"
-  | "Ditolak"
-  | "Dibatalkan oleh pengaju";
+  | "Awaiting approval"
+  | "Awaiting peer consent"
+  | "Approved"
+  | "Rejected"
+  | "Cancelled by requester";
 
 export interface Course {
   n: string;
@@ -34,7 +34,7 @@ export interface Course {
 export interface Ticket {
   id: number;
   name: string;
-  type: "Insidental" | "Permanen";
+  type: "Incidental" | "Permanent";
   status: TicketStatus;
   from: string;
   to: string;

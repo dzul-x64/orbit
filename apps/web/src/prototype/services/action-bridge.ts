@@ -53,7 +53,7 @@ export function runAction(store: DemoStore, action: string): void {
       const target = value("#target");
       store.dispatch("preview", {
         courseIndex: Number(x),
-        ...(scope ? { scope: scope as "Insidental" | "Permanen" } : {}),
+        ...(scope ? { scope: scope as "Incidental" | "Permanent" } : {}),
         ...(target ? { target } : {}),
         swap: y === "1",
       });

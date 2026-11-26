@@ -39,11 +39,11 @@ function resolveTable(kind: TicketKind): TicketTable {
   return kind === "RESCHEDULE" ? rescheduleTickets : swapTickets;
 }
 
-// sessionId berbentuk "${kode_mk}|${nama_kelas}#p${partIndex}"
-// (domain/invariants/sks-splitter.ts). Duplikasi sengaja kecil dari
-// reschedule.service.ts/swap.service.ts agar rute override tidak bergantung
-// pada helper yang tidak diekspor.
-// ponytail: diekspor dari satu modul util jika rute lain perlu logika sama.
+// sessionId is "${kode_mk}|${nama_kelas}#p${partIndex}"
+// (domain/invariants/sks-splitter.ts). Small intentional duplication from
+// reschedule.service.ts/swap.service.ts so override route does not depend
+// on unexported helpers.
+// ponytail: export from one util module if other routes need same logic.
 function courseIdFromSessionId(sessionId: string): string | null {
   const idx = sessionId.lastIndexOf("#p");
   if (idx === -1) {
@@ -64,9 +64,9 @@ type PublishedContext = OccupancyMaps & {
   roomById: Map<string, (typeof rooms)["$inferSelect"]>;
 };
 
-// Bangun occupancy mask dari schedule_slots yang terhubung dengan
-// master_schedules berstatus PUBLISHED. Slot yang ada di excludeSlotIds
-// diabaikan sehingga memindahkan slot tiket itu sendiri tidak self-clash.
+// Build occupancy mask from schedule_slots linked to master_schedules with
+// PUBLISHED status. Slot ids in excludeSlotIds are skipped so moving the
+// ticket's own slot does not self-clash.
 async function buildPublishedContext(excludeSlotIds: Set<string>): Promise<PublishedContext> {
   const [masterRows, slotRows, roomRows, courseRows, krsRows] = await Promise.all([
     db.select().from(masterSchedules),
@@ -131,11 +131,11 @@ async function buildPublishedContext(excludeSlotIds: Set<string>): Promise<Publi
     const sessionMask = createTimeMask(s.dayOfWeek, startTick, durationTicks);
     const roomMask = createRoomReservationMask(s.dayOfWeek, startTick, durationTicks);
 
-    // Room reservation mencakup buffer 15 menit.
+    // Room reservation includes 15-minute buffer.
     const roomKey = s.roomId ?? "";
     room.set(roomKey, (room.get(roomKey) ?? 0n) | roomMask);
 
-    // Lecturer / NIM occupancy derived from session -> course (tanpa buffer).
+    // Lecturer / NIM occupancy derived from session -> course (no buffer).
     const courseId = courseIdFromSessionId(s.sessionId);
     if (courseId === null) {
       continue;
@@ -195,7 +195,7 @@ async function loadSwapTarget(ticketId: string): Promise<TargetResult> {
   if (!t) {
     return { kind: "err", status: 409, error: "Ticket not found" };
   }
-  // SWAP: Kelas A dipindahkan ke waktu+ruang slot B.
+  // SWAP: Class A moved to slot B's time+room.
   const [slotB] = await db.select().from(scheduleSlots).where(eq(scheduleSlots.id, t.slotBId));
   if (!slotB) {
     return { kind: "err", status: 409, error: "Target slot not found" };
@@ -225,7 +225,7 @@ export function createOverrideRoutes() {
 
       const table = resolveTable(body.type as TicketKind);
 
-      // Muat tiket + geometri slot target (guard clause: tidak ada tiket/slot => 409).
+      // Load ticket + target slot geometry (guard clause: no ticket/slot => 409).
       const result = await (body.type === "RESCHEDULE"
         ? loadRescheduleTarget(body.ticketId)
         : loadSwapTarget(body.ticketId));
@@ -245,11 +245,11 @@ export function createOverrideRoutes() {
         return { ok: false, error: "Original slot not found" };
       }
 
-      // Hari dari targetDate (UTC): 0=Senin .. 4=Jumat; di luar range ditolak.
+      // Day from targetDate (UTC): 0=Mon .. 4=Fri; out-of-range rejected.
       const dayIndex = targetDate.getUTCDay() - 1;
       if (dayIndex < 0 || dayIndex > 4) {
         set.status = 409;
-        return { ok: false, error: "Target date outside Senin-Jumat" };
+        return { ok: false, error: "Target date outside Monday-Friday" };
       }
 
       const startTick = Math.trunc(targetStartMinute / 5);
@@ -262,7 +262,7 @@ export function createOverrideRoutes() {
       const targetSessionMask = createTimeMask(dayIndex, startTick, durationTicks);
       const targetRoomMask = createRoomReservationMask(dayIndex, startTick, durationTicks);
 
-      // Occupancy dari jadwal PUBLISHED, kecuali slot asli tiket ini.
+      // Occupancy from PUBLISHED schedule, except this ticket's original slot.
       const ctx = await buildPublishedContext(excludeSlotIds);
 
       const courseId = courseIdFromSessionId(originalSlot.sessionId);
@@ -276,26 +276,26 @@ export function createOverrideRoutes() {
         return { ok: false, error: "Target slot falls in a blackout window" };
       }
 
-      // 2. Ruang target sudah terisi (termasuk buffer 15 menit).
+      // 2. Target room is occupied (including the 15-minute buffer).
       if (((ctx.room.get(targetRoomId) ?? 0n) & targetRoomMask) !== 0n) {
         set.status = 409;
         return { ok: false, error: "Target room is already occupied at that time" };
       }
 
-      // 3. Kapasitas ruang target vs ukuran kelas.
+      // 3. Target room capacity vs class size.
       const targetRoom = ctx.roomById.get(targetRoomId);
       if (!targetRoom || (targetRoom.kapasitas ?? 0) < enrolledNIMs.length) {
         set.status = 409;
         return { ok: false, error: "Target room capacity insufficient for the class" };
       }
 
-      // 4. Dosen pengampu bebas di waktu target.
+      // 4. Lecturer free at target time.
       if (lecturerId !== "" && ((ctx.lecturer.get(lecturerId) ?? 0n) & targetSessionMask) !== 0n) {
         set.status = 409;
         return { ok: false, error: "Lecturer is already occupied at target time" };
       }
 
-      // 5. Setiap NIM terdaftar bebas dari bentrok KRS di waktu target.
+      // 5. Every enrolled NIM free from KRS clash at target time.
       for (const nim of enrolledNIMs) {
         if (((ctx.student.get(nim) ?? 0n) & targetSessionMask) !== 0n) {
           set.status = 409;
@@ -303,7 +303,7 @@ export function createOverrideRoutes() {
         }
       }
 
-      // Hard constraint lolos: optimistic-lock update + audit + publish.
+      // Hard constraints passed: optimistic-lock update + audit + publish.
       const affected = await updateTicketStatus(
         table,
         body.ticketId,

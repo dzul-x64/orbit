@@ -20,12 +20,12 @@ export interface Session {
 }
 
 /**
- * Pecah mata kuliah menjadi sesi jadwal per aturan ITERA (pseudo-code §3).
+ * Split courses into schedule sessions per ITERA rules (pseudo-code §3).
  *
- * - Praktikum: 1 sesi, tidak dipecah.
- * - Teori <= 3 SKS: 1 sesi.
- * - Teori > 3 SKS: pecah menjadi 2 sesi bersaudara (siblingId saling menunjuk
- *   ke sessionId siakawan) yang tidak boleh ditempatkan di hari yang sama.
+ * - Lab: 1 session, not split.
+ * - Theory <= 3 SKS: 1 session.
+ * - Theory > 3 SKS: split into 2 sibling sessions (siblingId points to each
+ *   other's sessionId) that must not be placed on the same day.
  */
 export function splitCourseSessions(courses: Course[]): Session[] {
   const sessions: Session[] = [];
@@ -61,7 +61,7 @@ export function splitCourseSessions(courses: Course[]): Session[] {
       continue;
     }
 
-    // Ganjil N >= 5 -> ganjil terbesar + genap
+    // Odd N >= 5 -> largest odd + even
     const oddPart = Math.floor(c.sks / 2) + 1;
     const evenPart = c.sks - oddPart;
     const s1 = createSession(c, oddPart * THEORY_SKS_TICKS, null, enrolledNIMs, 0);

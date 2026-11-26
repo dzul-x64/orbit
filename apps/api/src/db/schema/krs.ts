@@ -1,9 +1,9 @@
 import { foreignKey, int, mysqlTable, timestamp, varchar } from "drizzle-orm/mysql-core";
 import { courses, students } from "./master.ts";
 
-// 6. KRS Mahasiswa (many-to-many: NIM mahasiswa ↔ kelas mata kuliah)
-// Tabel ini tidak ada di T1.4; ditambahkan di T1.9 agar impor KRS_Mahasiswa
-// dapat dipertahankan untuk solver (occupancy per NIM).
+// 6. Student KRS (many-to-many: student NIM ↔ course class)
+// This table is not in T1.4; added in T1.9 so KRS_Mahasiswa import can be
+// retained for the solver (occupancy per NIM).
 export const krsEntries = mysqlTable(
   "krs_entries",
   {

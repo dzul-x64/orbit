@@ -76,37 +76,37 @@ export function Login(props: { store: DemoStore }): JSX.Element {
     <>
       <header class={top}>
         <Logo />
-        <OrbitButton label="Kembali" action="home" variant="secondary" />
+        <OrbitButton label="Back" action="home" variant="secondary" />
       </header>
       <main id="main" tabIndex={-1} class={cx(login, pageEnter)}>
-        <Mono class={goldText}>Akses sistem / 01</Mono>
+        <Mono class={goldText}>System access / 01</Mono>
         <h1>
-          MASUK
+          SIGN IN
           <br />
-          KE ORBIT.
+          TO ORBIT.
         </h1>
-        <p class={muted}>Prototipe lokal. Jangan masukkan kredensial asli.</p>
+        <p class={muted}>Local prototype. Do not enter real credentials.</p>
         <div class={panelSpaced}>
           <Field
             id="username"
-            label="Nama pengguna demo"
+            label="Demo username"
             {...(props.store.errors().username ? { error: props.store.errors().username } : {})}
           >
             <input
               id="username"
-              placeholder="mahasiswa / dosen / kaprodi / baak"
+              placeholder="student / lecturer / head of study program / academic affairs"
               autocomplete="username"
               aria-describedby="username-error"
               {...(props.store.errors().username ? { "aria-invalid": "true" as const } : {})}
             />
           </Field>
-          <OrbitButton label="Masuk ke akun demo" action="demoLogin" />
+          <OrbitButton label="Sign in to demo account" action="demoLogin" />
           <p class={muted}>
-            Pemulihan kata sandi produksi dilakukan oleh petugas berwenang. Tidak ada autentikasi
-            nyata di sini.
+            Production password recovery is handled by authorized staff. No real authentication
+            here.
           </p>
         </div>
-        <h2 class={subheading}>Akun simulasi</h2>
+        <h2 class={subheading}>Demo accounts</h2>
         <div class={demoGrid}>
           <For each={Object.entries(ROLES)}>
             {([key, r]) => (

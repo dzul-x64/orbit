@@ -19,7 +19,7 @@ export const rescheduleTickets = mysqlTable("reschedule_tickets", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// 4. Tiket Swap Jadwal
+// 4. Schedule swap ticket
 export const swapTickets = mysqlTable("swap_tickets", {
   id: varchar("id", { length: 36 })
     .primaryKey()

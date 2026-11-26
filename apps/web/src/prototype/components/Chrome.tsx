@@ -133,7 +133,7 @@ const logo = css({
 
 export function Logo(props: { class?: string }): JSX.Element {
   return (
-    <a class={cx(logo, props.class)} data-action="home" aria-label="ORBIT beranda" href="#main">
+    <a class={cx(logo, props.class)} data-action="home" aria-label="ORBIT home" href="#main">
       <svg viewBox="0 0 48 48" aria-hidden="true" {...svgFocusable}>
         <circle cx="24" cy="24" r="13" fill="#c0a146" />
         <ellipse
@@ -157,21 +157,26 @@ export function AppShell(props: { store: DemoStore; children: JSX.Element }): JS
   return (
     <div class={shell}>
       <a class={skipLink} href="#main">
-        Lewati ke konten utama
+        Skip to main content
       </a>
       <header class={appHeader}>
         <Logo />
         <div class={headTools}>
           <span class={status}>
-            <span class={dot} /> Demo lokal
+            <span class={dot} /> Local demo
           </span>
           <button type="button" class={cx(ghost, motionControl)} data-action="motion">
-            {props.store.motionOff() ? "Lanjutkan gerak" : "Jeda gerak"}
+            {props.store.motionOff() ? "Resume motion" : "Pause motion"}
           </button>
-          <button type="button" class={ghost} aria-label="Notifikasi" data-action="notifications">
+          <button
+            type="button"
+            class={ghost}
+            aria-label="Notifications"
+            data-action="notifications"
+          >
             ♧ {props.store.state().notesRead ? "" : "1"}
           </button>
-          <button type="button" class={ghost} aria-label="Profil" data-action="profile">
+          <button type="button" class={ghost} aria-label="Profile" data-action="profile">
             ◉
           </button>
         </div>
@@ -202,7 +207,7 @@ export function AppShell(props: { store: DemoStore; children: JSX.Element }): JS
                 )}
               </For>
               <button type="button" class={cx(navBtn, exit)} data-action="home">
-                ↗ Keluar demo
+                ↗ Exit demo
               </button>
             </nav>
           );

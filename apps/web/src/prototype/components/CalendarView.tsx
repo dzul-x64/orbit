@@ -164,11 +164,8 @@ export function BlackoutBand(props: { day: number; weekly: boolean }): JSX.Eleme
         height: props.day === 4 ? "144px" : "72px",
       }}
     >
-      <Show
-        when={!props.weekly}
-        fallback={<span class={srOnly}>Waktu istirahat, tidak tersedia</span>}
-      >
-        Istirahat / blackout
+      <Show when={!props.weekly} fallback={<span class={srOnly}>Break time, unavailable</span>}>
+        Break / blackout
       </Show>
     </div>
   );
@@ -182,11 +179,7 @@ export function gridCalendar(props: { store: DemoStore }): JSX.Element {
   const ds = mode === "weekly" ? [0, 1, 2, 3, 4] : [day];
 
   return (
-    <div
-      class={weeklyScroll}
-      role="region"
-      aria-label="Kalender mingguan, dapat digulir horizontal"
-    >
+    <div class={weeklyScroll} role="region" aria-label="Weekly calendar, horizontally scrollable">
       <div class={weeklyInner}>
         <div class={weekHeading}>
           <span />
@@ -216,7 +209,7 @@ export function gridCalendar(props: { store: DemoStore }): JSX.Element {
                         type="button"
                         class={event}
                         data-action={`course:${COURSES.indexOf(c)}`}
-                        aria-label={`${c.n}, ${DAYS[d]}, ${courseLabel(c)}, ${c.r}, kelas RA`}
+                        aria-label={`${c.n}, ${DAYS[d]}, ${courseLabel(c)}, ${c.r}, RA class`}
                         style={{
                           top: `${(c.start - 420) * 1.2}px`,
                           height: `${c.dur * 1.2}px`,
@@ -253,55 +246,50 @@ export function CalendarView(props: { store: DemoStore }): JSX.Element {
           <Mono class={gold}>ORBIT / {ROLES[role!].name}</Mono>
           <h1 class={h1}>
             {role === "DOSEN"
-              ? "Jadwal mengajar"
+              ? "Teaching schedule"
               : role === "MAHASISWA"
-                ? "Jadwal saya"
-                : "Kalender akademik"}
+                ? "My schedule"
+                : "Academic calendar"}
           </h1>
-          <p>2026/2027 · Ganjil · Data ilustratif</p>
+          <p>2026/2027 · Odd · Illustrative data</p>
         </div>
-        <OrbitButton label="Ekspor ↗" action="export" variant="secondary" />
+        <OrbitButton label="Export ↗" action="export" variant="secondary" />
       </div>
 
       {role === "DOSEN" && (
         <div class={metricGrid}>
           <Metric
-            label="Pengajuan aktif"
-            value={tickets.filter((t) => t.status.startsWith("Menunggu")).length}
+            label="Active applications"
+            value={tickets.filter((t) => t.status.startsWith("Awaiting")).length}
             tone="warn"
           />
-          <Metric label="Permintaan mitra" value="1" tone="info" />
+          <Metric label="Partner requests" value="1" tone="info" />
         </div>
       )}
 
       {(role === "MAHASISWA" || role === "DOSEN") && (
         <div class={banner}>
           <div>
-            <Mono class={gold}>Contoh sesi berikutnya</Mono>
+            <Mono class={gold}>Example next session</Mono>
             <h3>Rekayasa Perangkat Lunak</h3>
             <p>09.10–10.50 · GK1-102 · RA</p>
           </div>
-          <OrbitButton label="Lihat sesi" action="course:1" variant="secondary" />
+          <OrbitButton label="View session" action="course:1" variant="secondary" />
         </div>
       )}
 
       <div class={calendarControls}>
         <div class={weekCtl}>
-          <button
-            type="button"
-            data-action="prev"
-            aria-label="Minggu sebelumnya"
-            disabled={week === 1}
-          >
+          <button type="button" data-action="prev" aria-label="Previous week" disabled={week === 1}>
             ‹
           </button>
           <strong>
-            Minggu {String(week).padStart(2, "0")} / {TOTAL_WEEKS}
+            Week {String(week).padStart(2, "0")} / {TOTAL_WEEKS}
           </strong>
           <button
             type="button"
             data-action="next"
-            aria-label="Minggu berikutnya"
+            aria-label="Next week"
             disabled={week === TOTAL_WEEKS}
           >
             ›
@@ -309,8 +297,8 @@ export function CalendarView(props: { store: DemoStore }): JSX.Element {
         </div>
         <div class={seg}>
           {[
-            ["daily", "Harian"],
-            ["weekly", "Mingguan"],
+            ["daily", "Daily"],
+            ["weekly", "Weekly"],
             ["agenda", "Agenda"],
           ].map(([k, label]) => (
             <button
