@@ -4,9 +4,9 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "solid-js"],
+    "types": ["vite/client"],
     "jsx": "preserve",
-    "jsxImportSource": "solid-js",
+    "jsxImportSource": "@solidjs/web",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -23,5 +23,5 @@
     "skipLibCheck": true
   },
   "include": ["src/**/*", "index.html"],
-  "exclude": ["node_modules", "dist", "styled-system"]
+  "exclude": ["node_modules", "dist", "styled-system", "src/prototype"]
 }

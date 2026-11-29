@@ -9,6 +9,10 @@ coverage/
 target/
 .spec-engine/acceptance.json
 evidence/
+artifacts/prototype/
+apps/web/playwright-report/
+apps/web/test-results/
+apps/web/styled-system/
 
 # Local reference artifacts — not part of the source repository
 Abstract Template STACK 2026.pdf

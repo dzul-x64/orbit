@@ -1,5 +1,5 @@
 // @impl:PORT-08
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { css, cva, cx } from "../../../styled-system/css";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
