@@ -7,14 +7,15 @@ and `localStorage`; it has no backend and needs no runtime API key.
 
 - Repository: `https://github.com/dzul-x64/orbit`
 - Production branch: `main` (or `prototype/fdd-interactive` for a preview)
-- Root directory: `apps/web`
-- Build command: `bun run build`
-- Build output directory: `dist`
+- Root directory: **leave empty**. This is a Bun workspace monorepo; leaving it empty makes Cloudflare install from the root `bun.lock`. Setting `apps/web` here caused `panda: command not found` when dependencies landed in the wrong `node_modules`.
+- Build command: `cd apps/web && bun run build`
+- Build output directory: `apps/web/dist`
 - Node compatibility: not required by the build; Bun is used for scripts.
 
 Set `BUN_VERSION=1.4.5` in **Settings → Variables and secrets** so the build
 uses the same Bun version as local development. Cloudflare Pages supplies Bun
-in its build image, selected by this variable.
+in its build image, selected by this variable. Keep the workspace lockfile at
+the repository root; do not add `apps/web/bun.lock`.
 
 ## API keys and secrets
 
