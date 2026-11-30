@@ -1,5 +1,7 @@
 # ORBIT
 
+**Interactive FDD prototype:** [Run the demo, inspect verification, and review material AI assistance](docs/prototype/README.md). The prototype uses synthetic data; the previous baseline status below is not an acceptance verdict for this branch.
+
 Operational Rescheduling & Batch Instruction Timetabling — deterministic class scheduling platform (0% conflicts) with dynamic reschedule. Frontend prototype v1.2 moved to SolidJS + Panda CSS; demo simulation mode, no backend for UI demo.
 
 ## Status

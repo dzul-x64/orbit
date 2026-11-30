@@ -1,5 +1,5 @@
 /* eslint-disable */
-export type Token = "colors.orbit.gold" | "colors.orbit.ink" | "colors.orbit.red" | "colors.orbit.paper" | "colors.orbit.muted" | "colors.orbit.line" | "colors.orbit.surface" | "colors.orbit.green" | "colors.orbit.warn" | "colors.orbit.danger" | "colors.orbit.info" | "colors.orbit.background" | "colors.orbit.header" | "colors.orbit.input" | "fonts.display" | "fonts.body" | "breakpoints.sm" | "breakpoints.md" | "breakpoints.lg" | "breakpoints.xl" | "breakpoints.2xl" | "sizes.breakpoint-sm" | "sizes.breakpoint-md" | "sizes.breakpoint-lg" | "sizes.breakpoint-xl" | "sizes.breakpoint-2xl" | "colors.colorPalette.gold" | "colors.colorPalette.ink" | "colors.colorPalette.red" | "colors.colorPalette.paper" | "colors.colorPalette.muted" | "colors.colorPalette.line" | "colors.colorPalette.surface" | "colors.colorPalette.green" | "colors.colorPalette.warn" | "colors.colorPalette.danger" | "colors.colorPalette.info" | "colors.colorPalette.background" | "colors.colorPalette.header" | "colors.colorPalette.input"
+export type Token = `colors.${ColorToken}` | `fonts.${FontToken}` | `breakpoints.${BreakpointToken}` | `sizes.${SizeToken}`
 
 export type ColorPalette = "orbit"
 

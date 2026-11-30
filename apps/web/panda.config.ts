@@ -5,7 +5,7 @@ const htmlBodyStyles = {
   colorScheme: "dark",
   backgroundColor: "#14110F",
   color: "#F3EAD6",
-  fontFamily: ["Inter Variable", "system-ui", "sans-serif"],
+  fontFamily: '"Inter Variable", system-ui, sans-serif',
   fontSize: "15px",
   lineHeight: "1.55",
 };
