@@ -75,7 +75,7 @@ export function Calendar(props: { view: OrbitView; state: CalendarState; mobile:
               <For each={layout(entries().filter(entry => entry.weekday === day))}>{({ entry, lane, span }) => <button type="button" class="ws-grid-event" data-changed={!!entry.changeId}
                 style={{ ...geometry(entry.start, entry.end), left: `${lane / span * 100}%`, width: `${100 / span}%` }}
                 aria-label={`${entry.courseName}, ${entry.className}, ${timeRange(entry)} WIB, ${roomLabel(props.view, entry.roomId)}${entry.changeId ? ', jadwal berubah' : ''}`} onClick={() => props.open(entry)}>
-                <b>{entry.changeId ? '↗ ' : ''}{entry.courseName}</b><small>{timeRange(entry)} · {entry.roomId}</small>
+                <b>{entry.courseName}</b><small>{timeRange(entry)} · {entry.roomId}{entry.changeId ? ' · Jadwal berubah' : ''}</small>
               </button>}</For>
             </div>
           </section>}</For>

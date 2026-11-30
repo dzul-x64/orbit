@@ -26,7 +26,7 @@ function App() {
     return user && path().startsWith('/workspace/') && path().split('/')[2] === user.role.toLowerCase() ? user : null;
   };
   const navigate = (to: string) => { if (to !== path()) move(to); };
-  const confirmDiscard = () => !dirty() || window.confirm('Buang pengisian yang belum disimpan?');
+  const confirmDiscard = () => !dirty() || window.confirm('Buang perubahan yang belum disimpan?');
   useBeforeLeave((event) => {
     if (!confirmDiscard()) event.preventDefault();
     else setDirty(false);
@@ -57,8 +57,8 @@ function App() {
     <Show keyed when={active()} fallback={
       <PublicExperience path={path().startsWith('/workspace/') ? '/demo' : path()} navigate={navigate}>
         <section class={chooser} aria-label="Akun demo">
-          <p>Semua akun dan jadwal di sini sintetis. Pilihan akun bukan autentikasi.</p>
-          <Show when={path().startsWith('/workspace/')}><p role="status">Pilih akun yang sesuai untuk membuka workspace.</p></Show>
+          <p>Akun dan jadwal di sini sintetis. Pilih akun demo tanpa kata sandi.</p>
+          <Show when={path().startsWith('/workspace/')}><p role="status">Pilih akun yang sesuai dengan peran ruang kerja yang ingin dibuka.</p></Show>
           <div class="demo-accounts">
             <For each={DEMO_ACCOUNTS}>{(user) => (
               <button type="button" onClick={() => signIn(user)}>
@@ -68,11 +68,10 @@ function App() {
             )}</For>
           </div>
           <button class="demo-reset" type="button" onClick={() => {
-            if (!window.confirm('Kembalikan semua akun demo ke kondisi awal?')) return;
+            if (!window.confirm('Hapus perubahan pada semua akun demo dan kembalikan data awal?')) return;
             adapter.reset(); setAccount(null); setReset(true);
           }}>Atur ulang demo</button>
           <Show when={reset()}><p role="status">Data demo dikembalikan ke kondisi awal.</p></Show>
-          <p>Pemulihan kata sandi tidak tersedia.</p>
         </section>
       </PublicExperience>
     }>{(user) => <Workspace adapter={adapter} accountId={user.id} path={path()} navigate={navigate} signOut={signOut} onDirtyChange={setDirty} />}</Show>

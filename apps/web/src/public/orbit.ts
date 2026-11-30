@@ -7,19 +7,4 @@ export const destinations = [
 
 export type Destination = (typeof destinations)[number];
 export type PublicPath = Destination["path"] | "/";
-export type Renderer = "3d" | "2d" | "static";
-export type Motion = "full" | "compact" | "minimal" | "off";
-
-export const epoch = typeof performance === "undefined" ? 0 : performance.now();
-
-export function orbitPoint(satellite: Destination, elapsed: number, tier: Renderer, yaw = 0, pitch = 0) {
-  const theta = satellite.angle + elapsed / (satellite.period * 1000) * (2 * Math.PI);
-  const planeY = Math.sin(theta) * satellite.radius;
-  const x = Math.cos(theta) * satellite.radius;
-  const y = planeY * Math.cos(satellite.tilt + pitch);
-  const z = planeY * Math.sin(satellite.tilt + pitch);
-  const depth = tier === "3d" ? z * Math.cos(yaw) - x * Math.sin(yaw) : 0;
-  const side = tier === "3d" ? x * Math.cos(yaw) + z * Math.sin(yaw) : x;
-  const scale = 880 / (880 - depth);
-  return { x: 400 + side * scale, y: 360 + y * scale, depth, scale };
-}
+export type Motion = "full" | "compact" | "minimal" | "off" | "static";

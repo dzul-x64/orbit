@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { ChangeRequest, OrbitView, Role, ScheduleEntry } from '../demo/index.ts';
 import { workspacePath } from './routes.ts';
-import { Agenda, aria, Badge, Comparison, Course, currentWeek, dateLabel, days, Icon, isWaiting, Metric, ordered, PageHead, slotEnd, slotStart, stamp, Status, timeRange, wibDate } from './shared.tsx';
+import { Agenda, aria, Badge, Comparison, Course, currentWeek, dateLabel, days, Icon, isWaiting, Metric, ordered, PageHead, roomLabel, slotEnd, slotStart, stamp, Status, timeRange, wibDate } from './shared.tsx';
 
 type PagesProps = { role: Role; slug: string; view: OrbitView; navigate: (path: string) => void; openEntry: (entry: ScheduleEntry) => void; openTicket: (ticket: ChangeRequest) => void; history: () => void; calendar: JSX.Element; expire: () => void; expiring: boolean; expiryUncertain: boolean };
 
@@ -13,14 +13,31 @@ function ActionLink(props: { href: string; navigate: (path: string) => void; chi
 export function Pages(props: PagesProps) {
   const route = (slug: string) => workspacePath(props.role, slug);
   const waiting = createMemo(() => props.view.tickets.filter(isWaiting));
+  const earliest = createMemo(() => sortTickets(waiting(), 'deadline')[0]);
+  const baakStage = () => props.view.semester.status === 'PUBLISHED' ? 3 : 0;
   const mine = () => props.role === 'MAHASISWA' ? 'Jadwal kuliah' : 'Jadwal mengajar';
   const calendarText = () => props.role === 'MAHASISWA' ? 'Jadwal efektif kelas yang tercatat pada KRS akun ini.' : 'Jadwal kelas yang Anda ampu. Buka sesi terpublikasi untuk mengajukan perubahan.';
   return <Switch>
     <Match when={props.slug === 'beranda' && props.role === 'BAAK'}>
       <PageHead eyebrow="01 / Pusat operasi" title="Kendali akademik" description="Pantau semester aktif, jadwal induk, dan perubahan yang sudah berlaku." />
-      <section class="ws-hero"><div><p class="ws-eyebrow">Semester aktif</p><h2>{props.view.semester.name}</h2><p>Jadwal induk sintetis telah valid dan terpublikasi sebagai titik awal. Tidak ada solver aktif.</p><ActionLink href={route('penjadwalan')} navigate={props.navigate}>Buka penjadwalan</ActionLink></div><div class="ws-orbit-mark" aria-hidden="true"><span /></div></section>
+      <section class="ws-home ws-home-baak">
+        <div class="ws-strip">
+          <h2 id="ws-baak-lifecycle">Siklus jadwal induk</h2>
+          <ol class="ws-strip-list" aria-labelledby="ws-baak-lifecycle">
+            <For each={['Draf', 'Validasi', 'Review Kaprodi', 'Terpublikasi']}>{(label, index) => <li aria-current={baakStage() === index() ? 'step' : undefined}>{label}</li>}</For>
+          </ol>
+          <div class="ws-strip-fact">
+            <Status value={props.view.semester.status} />
+            <p>Semester {props.view.semester.name} · {props.view.semester.weeks} minggu. Pengawasan perubahan melalui Pengajuan; jadwal aktif berlaku sampai keputusan diterima.</p>
+          </div>
+        </div>
+        <div class="ws-semester">
+          <h2>{props.view.semester.name}</h2>
+          <p>Jadwal induk telah valid dan berlaku sebagai jadwal aktif. Tidak ada solver aktif pada demo ini.</p>
+          <ActionLink href={route('penjadwalan')} navigate={props.navigate}>Buka penjadwalan</ActionLink>
+        </div>
+      </section>
       <div class="ws-metrics"><Metric label="Ruangan" value={props.view.rooms.length} /><Metric label="Permintaan menunggu" value={waiting().length} /><Metric label="Revisi jadwal" value={props.view.version} /></div>
-      <section class="ws-card"><h2>Siklus jadwal induk</h2><p>Draf → Validasi → Review Kaprodi → Terpublikasi</p><Status value={props.view.semester.status} /><p>Seed sintetis {props.view.semester.seed} · {props.view.semester.weeks} minggu. Pemantauan perubahan tersedia melalui Pengajuan.</p></section>
     </Match>
     <Match when={props.slug === 'data-akademik' && props.role === 'BAAK'}>
       <PageHead eyebrow="02 / Master" title="Data Akademik" description="Referensi ruang, kelas, dosen, dan batas waktu operasional semester aktif." />
@@ -40,22 +57,38 @@ export function Pages(props: PagesProps) {
       <p class="ws-muted">Pengajuan draf, revisi induk, dan override darurat belum tersedia pada UI demo.</p>
     </Match>
     <Match when={props.slug === 'beranda' && props.role === 'KAPRODI'}>
-      <PageHead eyebrow="01 / Pusat keputusan" title="Kendali review" description="Periksa dampak perubahan jadwal sebelum mengambil keputusan." />
-      <section class="ws-hero"><div><p class="ws-eyebrow">Prioritas keputusan</p><h2>{waiting().length} menunggu review</h2><p>Bandingkan sebelum dan sesudah, periksa tenggat, lalu konfirmasi keputusan. Kaprodi tidak mengedit slot.</p><ActionLink href={route('review')} navigate={props.navigate}>Buka antrean review</ActionLink></div><div class="ws-orbit-mark" aria-hidden="true"><span /></div></section>
+      <PageHead eyebrow="01 / Pusat keputusan" title="Kendali keputusan" description="Periksa dampak perubahan jadwal sebelum mengambil keputusan." />
+      <section class="ws-home ws-home-kaprodi">
+        <div class="ws-queue">
+          <h2 id="ws-kaprodi-queue">{waiting().length} menunggu review</h2>
+          <p>Bandingkan sebelum dan sesudah, periksa tenggat, lalu konfirmasi keputusan. Kaprodi tidak mengedit slot.</p>
+          <ActionLink href={route('review')} navigate={props.navigate}>Buka antrean review</ActionLink>
+        </div>
+        <section class="ws-card ws-decision" aria-labelledby="ws-kaprodi-decision">
+          <h2 id="ws-kaprodi-decision">Ringkasan keputusan</h2>
+          <Show when={earliest()}>{entry => <><p class="ws-muted">Tenggat terdekat: {stamp(entry().preview.cutoff)}.</p><p>{entry().preview.before.courseName} · {entry().preview.before.className}</p><p>Sebelum: {dateLabel(entry().preview.before.date)}, {timeRange(entry().preview.before)} WIB · {roomLabel(props.view, entry().preview.before.roomId)}</p><p>Usulan: {dateLabel(entry().preview.after.date)}, {timeRange(entry().preview.after)} WIB · {roomLabel(props.view, entry().preview.after.roomId)}</p></>}</Show>
+          <Show when={!earliest()}><p>Belum ada permintaan yang menunggu keputusan.</p></Show>
+        </section>
+      </section>
       <section class="ws-card"><h2>Tenggat terdekat</h2><TicketList tickets={sortTickets(waiting(), 'deadline').slice(0, 2)} open={props.openTicket} empty="Tidak ada permintaan yang menunggu keputusan." /></section>
     </Match>
     <Match when={props.slug === 'review' && props.role === 'KAPRODI'}>
       <PageHead eyebrow="02 / Keputusan" title="Review Kaprodi" description="Antrean perubahan jadwal. Buka tiket untuk melihat perbandingan, peserta terdampak, dan validasi terkini." />
       <TicketCenter view={props.view} open={props.openTicket} reviewer />
-      <section class="ws-card"><h2>Jadwal induk</h2><p>Fixture sudah terpublikasi. Review draf induk dan statistik okupansi produksi belum tersedia.</p></section>
+      <section class="ws-card"><h2>Jadwal induk aktif</h2><p>{props.view.semester.name} berstatus {props.view.semester.status} dan berlaku sebagai jadwal efektif. Revisi jadwal induk, histori penuh dan statistik okupansi belum tersedia pada demo ini.</p></section>
     </Match>
     <Match when={props.slug === 'publikasi' && props.role === 'KAPRODI'}>
       <PageHead eyebrow="03 / Jadwal efektif" title="Publikasi" description="Lihat perubahan yang sudah berlaku dan inspeksi jadwal induk. Tidak ada tahap persetujuan tambahan." ><Status value={props.view.semester.status} /></PageHead>
       <section class="ws-card"><h2>Perubahan yang berlaku</h2><TicketList tickets={props.view.tickets.filter(ticket => ['APPROVED', 'OVERRIDE_APPROVED'].includes(ticket.status))} open={props.openTicket} empty="Belum ada perubahan terhadap jadwal induk terpublikasi." /></section>
       {props.calendar}
     </Match>
-    <Match when={props.slug === 'beranda' && (props.role === 'DOSEN' || props.role === 'MAHASISWA')}>
-      <TemporalHome {...props} />
+    <Match when={props.slug === 'beranda' && props.role === 'DOSEN'}>
+      <PageHead eyebrow="01 / Pusat pengajaran" title="Orbit pengajaran" description="Lihat kelas berikutnya dan tindak lanjuti perubahan jadwal." />
+      <DosenHome {...props} />
+    </Match>
+    <Match when={props.slug === 'beranda' && props.role === 'MAHASISWA'}>
+      <PageHead eyebrow="01 / Agenda personal" title="Agenda kuliah" description="Lihat kelas hari ini dan perubahan pada jadwal berdasarkan KRS aktif Anda." />
+      <MahasiswaHome {...props} />
     </Match>
     <Match when={props.slug === 'jadwal'}>
       <PageHead eyebrow="02 / Kalender personal" title={mine()} description={calendarText()}><Show when={props.role === 'MAHASISWA'}><button class="ws-button" type="button" onClick={props.history}>Riwayat perubahan</button></Show></PageHead>
@@ -70,24 +103,66 @@ export function Pages(props: PagesProps) {
   </Switch>;
 }
 
-function TemporalHome(props: PagesProps) {
+function DosenHome(props: PagesProps) {
   const now = () => Date.parse(props.view.now);
   const upcoming = () => ordered(props.view.schedule).find(entry => slotStart(entry) > now());
   const ongoing = () => ordered(props.view.schedule).filter(entry => slotStart(entry) <= now() && slotEnd(entry) > now());
   const today = () => props.view.schedule.filter(entry => entry.date === wibDate(props.view.now));
   const week = () => currentWeek(props.view);
-  const lecturer = () => props.role === 'DOSEN';
   return <>
-    <PageHead eyebrow={lecturer() ? '01 / Pusat pengajaran' : '01 / Agenda personal'} title={lecturer() ? 'Orbit pengajaran' : 'Agenda kuliah'} description={lecturer() ? 'Lihat kelas berikutnya dan tindak lanjuti perubahan jadwal.' : 'Lihat kelas hari ini dan perubahan pada jadwal berdasarkan KRS aktif Anda.'} />
-    <section class="ws-hero"><div><p class="ws-eyebrow">Berikutnya · {stamp(props.view.now)}</p>
-      <Show when={upcoming()} fallback={<h2>Tidak ada sesi berikutnya</h2>}>{entry => <><h2>{entry().courseName}</h2><p>{days[entry().weekday - 1]}, {dateLabel(entry().date)} · {timeRange(entry())} WIB · {entry().roomId} · {entry().className}</p><p>{minutesUntil(slotStart(entry()) - now())}</p><button class="ws-button ws-primary" type="button" onClick={() => props.openEntry(entry())}>Detail sesi <Icon name="arrow" /></button></>}</Show>
-    </div><div class="ws-orbit-mark" aria-hidden="true"><span /></div></section>
+    <section class="ws-home ws-home-dosen">
+      <div class="ws-next">
+        <h2 id="ws-dosen-next">Kelas berikutnya</h2>
+        <Show when={upcoming()} fallback={<h2>Tidak ada sesi berikutnya</h2>}>{entry => (
+          <>
+            <h2>{entry().courseName}</h2>
+            <p>{days[entry().weekday - 1]}, {dateLabel(entry().date)} · {timeRange(entry())} WIB · {entry().roomId} · {entry().className}</p>
+            <p class="ws-next-time">{minutesUntil(slotStart(entry()) - now())}</p>
+            <button class="ws-button ws-primary" type="button" onClick={() => props.openEntry(entry())}>Detail sesi <Icon name="arrow" /></button>
+          </>
+        )}</Show>
+      </div>
+    </section>
     <Show when={ongoing().length}><section class="ws-card"><h2>Sekarang menurut jadwal</h2><p>Berdasarkan waktu, bukan kehadiran atau konfirmasi kelas berlangsung.</p><For each={ongoing()}>{entry => <Course entry={entry} view={props.view} open={props.openEntry} />}</For></section></Show>
     <div class="ws-columns"><section class="ws-card"><h2>Hari ini</h2><Agenda entries={today()} view={props.view} open={props.openEntry} empty="Tidak ada sesi pada tanggal demo hari ini." /></section>
       <section class="ws-card"><h2>Minggu {week()}</h2><p>{props.view.schedule.filter(entry => entry.week === week()).length} sesi pada minggu ini.</p>
-        <Show when={lecturer()} fallback={<><p>{new Set(props.view.history.map(change => change.ticketId)).size} perubahan terpublikasi pada jadwal Anda.</p><button class="ws-button" type="button" onClick={props.history}>Riwayat perubahan</button></>}><p>{props.view.tickets.filter(isWaiting).length} permintaan aktif.</p></Show>
+        <p>{props.view.tickets.filter(isWaiting).length} permintaan aktif.</p>
         <ActionLink href={workspacePath(props.role, 'jadwal')} navigate={props.navigate}>Buka jadwal</ActionLink>
       </section></div>
+  </>;
+}
+
+function MahasiswaHome(props: PagesProps) {
+  const now = () => Date.parse(props.view.now);
+  const upcoming = () => ordered(props.view.schedule).find(entry => slotStart(entry) > now());
+  const today = () => props.view.schedule.filter(entry => entry.date === wibDate(props.view.now));
+  const week = () => currentWeek(props.view);
+  return <>
+    <section class="ws-home ws-home-mahasiswa">
+      <section class="ws-card ws-today-first">
+        <h2 id="ws-mahasiswa-today">Hari ini</h2>
+        <Agenda entries={today()} view={props.view} open={props.openEntry} empty="Tidak ada sesi pada tanggal demo hari ini." />
+      </section>
+      <section class="ws-card ws-next">
+        <h2>Berikutnya</h2>
+        <Show when={upcoming()} fallback={<p class="ws-empty">Tidak ada sesi berikutnya.</p>}>
+          {entry => (
+            <>
+              <p>{days[entry().weekday - 1]}, {dateLabel(entry().date)} · {timeRange(entry())} WIB · {entry().roomId} · {entry().className}</p>
+              <p class="ws-next-time">{minutesUntil(slotStart(entry()) - now())}</p>
+              <button class="ws-button ws-primary" type="button" onClick={() => props.openEntry(entry())}>Detail sesi <Icon name="arrow" /></button>
+            </>
+          )}
+        </Show>
+      </section>
+      <section class="ws-card">
+        <h2 id="ws-mahasiswa-week">Minggu {week()}</h2>
+        <p>{props.view.schedule.filter(entry => entry.week === week()).length} sesi pada minggu ini.</p>
+        <p>{new Set(props.view.history.map(change => change.ticketId)).size} perubahan yang berlaku pada jadwal Anda.</p>
+        <button class="ws-button" type="button" onClick={props.history}>Riwayat perubahan</button>
+        <ActionLink href={workspacePath(props.role, 'jadwal')} navigate={props.navigate}>Buka jadwal</ActionLink>
+      </section>
+    </section>
   </>;
 }
 

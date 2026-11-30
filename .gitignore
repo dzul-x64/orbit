@@ -20,3 +20,5 @@ Spesifikasi Kebutuhan Perangkat Lunak (1).pdf
 llms-full.txt
 orbit-v1.2.zip
 .spec-engine/verification.json
+
+apps/web/node_modules

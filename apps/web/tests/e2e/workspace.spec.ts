@@ -125,3 +125,42 @@ test("V04 calendar changes view without losing week, day, or room filter @respon
   await expect(room).toHaveValue(roomId[0]!);
   await expectReflow(page);
 });
+
+test("V06 role-specific lifecycle regions and retained primary actions", async ({ page }, info) => {
+  const cases = [
+    { role: "BAAK", id: "baak", region: "Siklus jadwal induk", link: "Buka penjadwalan", target: "/workspace/baak/penjadwalan", targetHeading: "Penjadwalan" },
+    { role: "Kaprodi", id: "kaprodi", region: /menunggu review/, link: "Buka antrean review", target: "/workspace/kaprodi/review", targetHeading: "Review Kaprodi" },
+    { role: "Dosen", id: "dosen", region: "Interaksi Manusia dan Komputer", button: "Detail sesi", panel: "Detail sesi" },
+    { role: "Mahasiswa", id: "mahasiswa", region: "Hari ini", week: "Minggu 5", jadwal: "/workspace/mahasiswa/jadwal", history: "Riwayat perubahan", historyPanel: "Riwayat perubahan" },
+  ];
+
+  for (const c of cases) {
+    await page.goto("/demo");
+    await enter(page, c.role);
+    await expect(page).toHaveURL(new RegExp(`/workspace/${c.id}/beranda$`));
+    await candidate(page, info, `role-home-${c.id}`);
+
+    const home = page.getByRole("main");
+    await expect(home.getByRole("heading", { name: c.region, exact: typeof c.region === "string" })).toBeVisible();
+    if (c.week) await expect(home.getByRole("heading", { name: c.week, exact: true })).toBeVisible();
+
+    if (c.link) {
+      await home.getByRole("link", { name: c.link, exact: true }).click();
+      await expect(page).toHaveURL(c.target!);
+      await expect(page.getByRole("heading", { level: 1, name: c.targetHeading!, exact: true })).toBeVisible();
+      await expectReflow(page);
+    }
+
+    if (c.button) {
+      await home.getByRole("button", { name: c.button, exact: true }).click();
+      await expect(page.getByRole("dialog", { name: c.panel!, exact: true })).toBeVisible();
+    }
+
+    if (c.jadwal) {
+      await page.goto(c.jadwal);
+      await expect(page).toHaveURL(c.jadwal);
+      await page.getByRole("button", { name: c.history!, exact: true }).click();
+      await expect(page.getByRole("dialog", { name: c.historyPanel!, exact: true })).toBeVisible();
+    }
+  }
+});

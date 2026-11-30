@@ -1,26 +1,37 @@
 import { createEffect, For, onSettled, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { Orbit, House, Calendar, Database, Inbox, Bell, User, ArrowRight, X, ChevronLeft, ChevronRight, Check, Clock } from '@lucide/solid';
 import type { ChangeRequest, OrbitView, ScheduleEntry } from '../demo/index.ts';
 import { css } from '../../styled-system/css';
 
 const icons = {
-  orbit: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM4 16c2 1 6 0 10-2s7-5 6-6-5-1-10 1-7 5-6 7Z',
-  home: 'm3 11 9-8 9 8v9h-6v-6H9v6H3z',
-  calendar: 'M3 6h18v15H3zM3 10h18M8 3v5m8-5v5M7 14h3m4 0h3m-10 3h3',
-  data: 'M4 3h16v18H4zM4 9h16M4 15h16M9 3v18',
-  inbox: 'M3 13 6 4h12l3 9v7H3zM3 13h6l1 3h4l1-3h6',
-  bell: 'M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zm6 3a2 2 0 0 0 4 0',
-  profile: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 6 0 0 1 16 0v2',
-  arrow: 'M4 12h15m-6-6 6 6-6 6',
-  close: 'm6 6 12 12M18 6 6 18',
-  back: 'm15 5-7 7 7 7',
-  next: 'm9 5 7 7-7 7',
-  check: 'm5 12 4 4L19 6',
-  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l4 2',
+  orbit: Orbit,
+  home: House,
+  calendar: Calendar,
+  data: Database,
+  inbox: Inbox,
+  bell: Bell,
+  profile: User,
+  arrow: ArrowRight,
+  close: X,
+  back: ChevronLeft,
+  next: ChevronRight,
+  check: Check,
+  clock: Clock,
 } as const;
 
 export function Icon(props: { name: keyof typeof icons }) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round"><path d={icons[props.name]} /></svg>;
+  const Comp = icons[props.name];
+  return (
+    <Comp
+      size={22}
+      color="currentColor"
+      stroke-width={1.55}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    />
+  );
 }
 
 export const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];

@@ -12,8 +12,17 @@
   color: var(--text);
 }
 body { min-width: 0; margin: 0; }
+html, body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar, body::-webkit-scrollbar {
+  display: none;
+}
 button { font: inherit; }
-a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+:is(a[href], button, summary, select, input[type='radio'], input[type='checkbox'], label[for]):not(:disabled, [aria-disabled='true']) { cursor: pointer; }
+:is(button, select, input):is(:disabled, [aria-disabled='true']) { cursor: not-allowed; }
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--text); outline-offset: 3px;
 }
 .demo-accounts { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(9.75rem, 100%), 1fr)); }

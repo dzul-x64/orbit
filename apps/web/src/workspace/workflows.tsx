@@ -135,7 +135,7 @@ export function Reschedule(props: ActionProps & { entry: ScheduleEntry; onSucces
     <Show when={step() === 3}>
       <h3 id="ws-request-step" tabindex="-1">Tinjau perubahan</h3>
       <Show when={preview()}>{value => <><Comparison before={value().before} after={value().after} view={props.view} />
-        <p>Minggu: <strong>{value().weeks.join(', ')}</strong> · {value().weeks.length} pertemuan · {value().participants} peserta.</p>
+        <p>Minggu: <strong>{value().weeks.join(', ')}</strong> · {value().weeks.length} pertemuan · {value().participants} peserta <span class="ws-badge">{scope() === 'INCIDENTAL' ? 'Insidental' : 'Permanen'}</span>.</p>
         <p>Tenggat keputusan: <strong>{stamp(value().cutoff)}</strong> (00.00 WIB pada tanggal paling awal dari sesi asal dan tujuan).</p>
       </>}</Show>
       <p>Setelah berhasil dikirim, slot tujuan terkunci sementara. Jadwal aktif tidak berubah selama menunggu.</p>
@@ -220,7 +220,7 @@ export function SessionDetail(props: { entry: ScheduleEntry; view: OrbitView; re
     <Show when={props.view.account?.role === 'DOSEN'}>
       <button class="ws-button ws-primary" type="button" disabled={!requestable() || !!props.receipt} onClick={props.reschedule}>Ajukan perubahan jadwal</button>
       <Show when={props.receipt}><p>Periksa hasil operasi belum pasti dari halaman workspace sebelum mengajukan perubahan baru.</p></Show>
-      <Show when={!requestable()}><p>Pengajuan hanya untuk kelas sendiri yang terpublikasi sebelum 00.00 WIB hari sesi.</p></Show>
+      <Show when={!requestable()}><p>Pengajuan hanya untuk kelas sendiri pada jadwal yang berlaku sebelum 00.00 WIB hari sesi.</p></Show>
       <p class="ws-muted">Tukar jadwal dan persetujuan dosen pasangan belum tersedia pada demo ini.</p>
     </Show>
     <Show when={props.entry.changeId && props.view.account?.role === 'MAHASISWA'}><button class="ws-button" type="button" onClick={props.history}>Lihat riwayat perubahan</button></Show>
