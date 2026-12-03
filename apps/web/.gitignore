@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-evidence/
+styled-system/
+test-results/
+playwright-report/
+artifacts/
+geometry/
+mini.mjs
+repro-reaudit-iv.mjs
+twoctx.mjs
+w3-choreography.mjs
+.env
+.env.*
+!.env.example
+*.zip
+*.mp4

@@ -36,169 +36,333 @@
 }
 
 .pub-destination[data-destination="02"] .pub-route-header { border-color: var(--p-gold); }
-.pub-destination[data-destination="03"] .pub-route-header { border-color: var(--p-red); }
+.pub-destination[data-destination="03"] .pub-route-header { border-color: #e7c777; }
 .pub-destination[data-destination="04"] .pub-route-header { border-color: var(--p-gold); }
 
-/* --- Ecosystem: sinkronisasi orbit — one active schedule, four role anchors --- */
-.pub-role-map { position: relative; padding-block: 1rem; }
-.pub-role-hub {
-  width: fit-content;
-  padding: .5rem .8rem;
-  border-left: 3px solid var(--p-gold);
-  background: transparent;
-}
-.pub-role-hub h2 { margin: 0 0 4px; font-size: 1.15rem; color: #fff; }
-.pub-role-hub p { margin: 0; color: var(--p-muted); font-size: .85rem; }
-
+/* --- Ecosystem: peran terstruktur selaras tata letak Atlas --- */
+.pub-role-map { position: relative; padding-block: 1.25rem 1.5rem; }
 .pub-role-branches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   position: relative;
   display: grid;
-  grid-template-rows: repeat(4, auto);
-  gap: 1.25rem;
-  border-inline-start: 1px solid rgba(192, 161, 70, 0.35);   /* spine: hub to every role anchor */
-  padding-inline-start: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.35rem;
 }
 .pub-role-anchor { position: relative; }
-.pub-role-anchor::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: -1.5rem;
-  top: 1.1rem;
-  width: 1.2rem;
-  border-top: 1px solid rgba(192, 161, 70, 0.35);           /* tick from spine to anchor */
+.pub-role-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font: 700 1.25rem/1.28 var(--p-display);
+  margin-bottom: .32rem;
 }
-.pub-role-body h3 { margin: 0 0 4px; font-size: 1.05rem; }
-.pub-card-action { margin: 0 0 6px; color: var(--p-text); font-weight: 650; }
-.pub-role-body p { margin: 0; }
-.pub-role-body, .pub-lifecycle .pub-stage > div { width: fit-content; max-width: 100%; padding: .2rem 0; background: transparent; }
+.pub-role-head .pub-index {
+  color: #e8bb61;
+  font-size: .76em;
+  font-weight: 750;
+  letter-spacing: .04em;
+}
+.pub-role-name { color: var(--p-paper); font-weight: 700; }
+.pub-role-anchor:nth-child(2) .pub-role-head {
+  padding: .12em .8em .12em .42em;
+  background: #ead7a6;
+  color: #211915;
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+}
+.pub-role-anchor:nth-child(2) .pub-role-head .pub-index { color: #783020; }
+.pub-role-anchor:nth-child(2) .pub-role-name { color: #211915; }
+.pub-card-action { margin: 0 0 .28rem; color: #f4e7ca; font-weight: 650; font-size: .96rem; }
+.pub-role-body p:not(.pub-card-action) { margin: 0; color: #dfd3bd; line-height: 1.5; }
+.pub-role-body, .pub-lifecycle .pub-stage-card { width: auto; max-width: 100%; background: transparent; }
 /* desktop: uraian lengkap ada di dalam kartu anchor; blok uraian di bawah disembunyikan */
 .pub-role-descriptions { display: none; }
 
-/* --- Transfer: orbital transfer lifecycle, revision branch back to valid stage --- */
-.pub-lifecycle {
+/* --- Transfer: gold-yellow horizontal alternating timeline + interactive concentric layers --- */
+.pub-timeline.pub-lifecycle {
+  list-style: none;
+  margin: 1.25rem 0 1.75rem;
+  padding: .25rem 0 .25rem 1.45rem;
   position: relative;
-  padding-block: 1rem 2rem;
-  border-inline-start: 2px solid var(--p-gold);   /* trajectory spine (stacked) */
-  padding-inline-start: 1.8rem;
+  border-inline-start: 2px solid #e7c777;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
 }
-.pub-lifecycle .pub-stage {
+.pub-timeline.pub-lifecycle > li.pub-stage {
   position: relative;
-  border-top: 1px solid rgba(192, 161, 70, 0.3);
-  padding-top: 14px;
+  display: block;
+  border-top: 0;
+  padding-top: 0;
+  gap: 0;
+  cursor: pointer;
+  outline: none;
 }
-.pub-lifecycle .pub-stage:first-child { border-top: 0; padding-top: 0; }
-.pub-lifecycle .pub-stage::before {
-  content: "";
+.pub-stage-node {
   position: absolute;
-  inset-inline-start: -1.8rem;
-  top: 50%;
-  width: 10px; height: 10px;
-  margin-top: -5px;
-  border: 2px solid var(--p-gold);
-  background: #100e10;
+  left: -1.45rem;
+  top: .32rem;
+  width: 14px;
+  height: 14px;
+  transform: translateX(-50%);
   border-radius: 50%;
-  z-index: 1;
+  border: 2.5px solid #e7c777;
+  background: #13100e;
+  z-index: 2;
+  transition: background-color 180ms ease-out, box-shadow 180ms ease-out, transform 180ms ease-out;
 }
-.pub-lifecycle .pub-stage:first-child::before { top: 1rem; margin-top: 0; }
-
-.pub-stage-branch {
-  margin-top: 10px;
-  padding: 8px 12px;
-  border: 1px dashed var(--p-gold);
-  border-inline-start: 3px solid var(--p-gold);
-  background: transparent;
-  font-size: .85rem;
+.pub-lifecycle > li.pub-stage:is(:hover, :focus-visible, [data-active="true"]) .pub-stage-node {
+  background: #e7c777;
+  box-shadow: 0 0 0 4px rgba(231, 199, 119, 0.22);
 }
-.pub-stage-branch > span { color: var(--p-gold); }
+.pub-stage-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: .32rem;
+  font: 700 1.06rem/1.25 var(--p-display);
+}
+.pub-stage-head h3 { margin: 0; font-size: inherit; color: var(--p-paper); transition: color 180ms ease-out; }
+.pub-stage-head .pub-index { color: #e8bb61; font-size: .78em; font-weight: 750; }
+.pub-lifecycle > li.pub-stage:is(:hover, :focus-visible, [data-active="true"]):not(:nth-child(2)) .pub-stage-head h3 {
+  color: #ffe7a5;
+}
+.pub-lifecycle .pub-stage:nth-child(2) .pub-stage-head {
+  padding: .1em .65em .1em .35em;
+  background: #ead7a6;
+  color: #211915;
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+}
+.pub-lifecycle .pub-stage:nth-child(2) .pub-stage-head .pub-index { color: #783020; }
+.pub-lifecycle .pub-stage:nth-child(2) .pub-stage-head h3 { color: #211915; }
+.pub-lifecycle .pub-stage-card p { margin: 0; color: #dfd3bd; font-size: .88rem; line-height: 1.46; }
 
-/* desktop: trajectory as one horizontal spine through stage nodes */
+/* --- Unified paired callouts across all 4 satellites (Peringatan & Informasi tambahan) --- */
+.pub-callout-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+  align-items: stretch;
+}
+.pub-callout {
+  margin: 0;
+  padding: 1rem 1.2rem;
+  background: rgba(19, 16, 14, 0.80);
+  border: 1px solid rgba(192, 161, 70, 0.24);
+  display: grid;
+  align-content: start;
+  gap: .55rem;
+  color: #dfd3bd;
+  font-size: .9rem;
+  line-height: 1.48;
+}
+.pub-callout[data-kind="warning"] {
+  border-color: rgba(218, 37, 28, 0.34);
+  border-inline-start: 3px solid var(--p-red);
+  background: rgba(27, 16, 14, 0.82);
+}
+.pub-callout[data-kind="info"] {
+  border-color: rgba(231, 199, 119, 0.32);
+  border-inline-start: 3px solid #e7c777;
+}
+.pub-callout-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 .68rem/1.3 var(--p-display);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  margin: 0;
+}
+.pub-callout[data-kind="warning"] .pub-callout-head { color: #ef786d; }
+.pub-callout[data-kind="info"] .pub-callout-head { color: #e7c777; }
+.pub-callout-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--p-paper);
+  font-weight: 550;
+}
+.pub-callout-note svg { flex-shrink: 0; margin-top: 3px; color: #e7c777; }
+.pub-callout-subnote { color: var(--p-muted); font-size: .82rem; }
+.pub-callout-subhead { color: var(--p-paper); font-weight: 650; font-size: .94rem; }
+.pub-change-flow { margin: 0; padding-left: 1.2rem; display: grid; gap: .38rem; color: #dfd3bd; font-size: .88rem; line-height: 1.46; }
+@media (max-width: 790px) {
+  .pub-callout-group { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* desktop: gold-yellow horizontal alternating infographic timeline */
 @media (min-width: 791px) {
-  .pub-lifecycle {
+  .pub-timeline.pub-lifecycle {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 2rem;
+    grid-template-rows: auto 28px auto;
+    gap: 0 1.15rem;
     border: 0;
-    padding-inline-start: 0;
-    padding-block: 1rem 2.5rem;
+    padding: 0;
+    margin: 1.5rem 0 1.75rem;
   }
-  .pub-lifecycle::before {
+  .pub-timeline.pub-lifecycle > li.pub-stage {
+    grid-row: 1 / -1;
+    display: grid;
+    grid-template-rows: subgrid;
+    position: relative;
+    border-top: 0;
+    padding-top: 0;
+  }
+  .pub-stage-node {
+    position: relative;
+    grid-row: 2;
+    left: auto;
+    top: auto;
+    transform: none;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    display: grid;
+    place-items: center;
+  }
+  .pub-lifecycle > li.pub-stage:is(:hover, :focus-visible, [data-active="true"]) .pub-stage-node {
+    background: transparent;
+    box-shadow: none;
+  }
+  .pub-stage-node::before {
     content: "";
     position: absolute;
-    left: 0; right: 0; top: 1.75rem;
-    border-block-start: 2px solid var(--p-gold);   /* transfer trajectory spine */
-    z-index: 0;
+    left: -.58rem;
+    right: -.58rem;
+    top: 50%;
+    height: 2px;
+    margin-top: -1px;
+    background: #e7c777;
+    z-index: 1;
   }
-  .pub-lifecycle .pub-stage { border: 0; padding: 0; padding-block-start: 2.6rem; }
-  .pub-lifecycle .pub-stage:first-child { border: 0; padding: 0; padding-block-start: 2.6rem; }
-  .pub-lifecycle .pub-stage::before { left: 50%; top: 1.1rem; inset-inline-start: auto; margin: 0; transform: translateX(-50%); }
-  .pub-lifecycle .pub-stage h3 { margin: 0 0 6px; font-size: 1.05rem; }
-  .pub-lifecycle .pub-stage p { margin: 0; }
-  .pub-lifecycle .pub-stage-branch { margin-top: 12px; }
+  .pub-lifecycle .pub-stage:first-child .pub-stage-node::before { left: 0; }
+  .pub-lifecycle .pub-stage:last-child .pub-stage-node::before { right: 0; }
+  .pub-stage-node::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 2.5px solid #e7c777;
+    background: #13100e;
+    box-shadow: 0 0 0 3px #13100e;
+    z-index: 2;
+    transition: background-color 180ms ease-out, box-shadow 180ms ease-out, transform 180ms ease-out;
+  }
+  .pub-lifecycle > li.pub-stage:is(:hover, :focus-visible, [data-active="true"]) .pub-stage-node::after {
+    background: #e7c777;
+    transform: scale(1.22);
+    box-shadow: 0 0 0 3px #13100e, 0 0 0 6px rgba(231, 199, 119, 0.25);
+  }
+  .pub-lifecycle > li.pub-stage:focus-visible .pub-stage-card {
+    outline: 1.5px solid rgba(255, 227, 154, 0.65);
+    outline-offset: 6px;
+  }
+  .pub-lifecycle .pub-stage:nth-child(odd) .pub-stage-card {
+    grid-row: 1;
+    align-self: end;
+    position: relative;
+    padding-bottom: 26px;
+  }
+  .pub-lifecycle .pub-stage:nth-child(odd) .pub-stage-card::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #e7c777;
+    transform: translateX(-50%);
+  }
+  .pub-lifecycle .pub-stage:nth-child(odd) .pub-stage-card::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    height: 16px;
+    border-left: 1.5px dashed #e7c777;
+    transform: translateX(-50%);
+  }
+  .pub-lifecycle .pub-stage:nth-child(even) .pub-stage-card {
+    grid-row: 3;
+    align-self: start;
+    position: relative;
+    padding-top: 26px;
+  }
+  .pub-lifecycle .pub-stage:nth-child(even) .pub-stage-card::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 18px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #e7c777;
+    transform: translateX(-50%);
+  }
+  .pub-lifecycle .pub-stage:nth-child(even) .pub-stage-card::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 2px;
+    height: 16px;
+    border-left: 1.5px dashed #e7c777;
+    transform: translateX(-50%);
+  }
 }
 
-/* distinction: transfer carries the red signature */
-.pub-destination[data-destination="03"] .pub-lifecycle { border-color: var(--p-red); }
-.pub-destination[data-destination="03"] .pub-lifecycle::before { border-color: var(--p-red); }
-.pub-destination[data-destination="03"] .pub-lifecycle .pub-stage::before { border-color: var(--p-red); }
-.pub-destination[data-destination="03"] .pub-stage-branch { border-color: var(--p-red); border-inline-start-color: var(--p-red); }
-
-/* --- Gateway: gerbang orbital — chooser framed as continued passage --- */
+/* --- Gateway: gerbang orbital selaras gaya Atlas --- */
 .pub-gateway { position: relative; padding-block: 1rem; }
 .pub-gateway-passage {
   position: relative;
-  border: 1px solid rgba(192, 161, 70, 0.4);
-  border-block-start: 3px solid var(--p-gold);
-  background: transparent;
-  padding: clamp(20px, 4vw, 40px);
-  max-width: 46rem;
-  margin-inline: auto;
+  border: 1px solid rgba(192, 161, 70, 0.35);
+  border-block-start: 3px solid #e7c777;
+  background: rgba(19, 16, 14, 0.76);
+  padding: clamp(20px, 3.5vw, 36px);
+  max-width: 44rem;
+  margin-inline: 0;
   overflow: hidden;
-}
-.pub-gateway-ring {
-  position: absolute;
-  inset: -10px;
-  border: 2px solid var(--p-gold);
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0.55;
-  z-index: 0;
-}
-.pub-gateway-ring::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  border: 1px solid var(--p-gold);
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0.35;
 }
 .pub-gateway-shell { position: relative; z-index: 1; }
 
-/* Mobile: empat role anchor menjadi satu baris chip nama peran di bawah hub,
-   agar pusat tiap titik akhir (nama, bukan kartu uraian tinggi) ada di
-   viewport awal 360×800 tanpa scroll. Uraian lengkap peran ada di bawah, tetap
-   terbaca dan terlabeli oleh anchor-nya (aria-labelledby). ID anchor
-   (pub-role-anchor-*) dan identitas 01–04 tidak berubah. Desktop tidak tersentuh.
-   Gerak diminuasi: tidak ada dekorasi sinkron (logika ada di startSync). */
 @media (max-width: 790px) {
   .pub-role-branches {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: .4rem;
-    border: 0;
-    padding: 0;
+    gap: .45rem;
   }
-  .pub-role-anchor::before { display: none; }
   .pub-role-anchor {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    padding: .28rem .18rem;
+    gap: 4px;
+    padding: .35rem .25rem;
     background: transparent;
-    border: 1px solid rgba(192, 161, 70, 0.3);
+    border: 1px solid rgba(192, 161, 70, 0.32);
     border-radius: 6px;
   }
+  .pub-role-head {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    margin-bottom: 0;
+    font-size: .82rem;
+  }
+  .pub-role-anchor:nth-child(2) .pub-role-head {
+    background: transparent;
+    padding: 0;
+    clip-path: none;
+    color: var(--p-paper);
+  }
+  .pub-role-anchor:nth-child(2) .pub-role-head .pub-index { color: #e8bb61; }
+  .pub-role-anchor:nth-child(2) .pub-role-name { color: var(--p-paper); }
   .pub-role-body { display: none; }
   .pub-role-name {
     font-size: .78rem;
@@ -209,33 +373,25 @@
     color: inherit;
     overflow-wrap: anywhere;
   }
-  .pub-role-anchor .pub-index { font-size: 1.1rem; }
-  .pub-role-descriptions { display: block; margin-top: .6rem; }
+  .pub-role-descriptions { display: block; margin-top: .75rem; }
   .pub-role-description {
-    padding: .55rem 0;
+    padding: .6rem 0;
     background: transparent;
     border: none;
-    border-top: 1px solid rgba(192, 161, 70, 0.2);
+    border-top: 1px solid rgba(192, 161, 70, 0.22);
     margin-bottom: .5rem;
   }
-  .pub-role-description h3 { font-size: .98rem; margin-bottom: 3px; }
+  .pub-role-description h3 { font-size: 1rem; margin-bottom: 3px; }
   .pub-role-description p { font-size: .88rem; line-height: 1.45; }
   .pub-role-description p + p { margin-top: 4px; }
 }
 
-/* Desktop Ekosistem (>=791px): empat role anchor disusun 2×2 di bawah hub
-   "Jadwal aktif" agar pusat keempat titik akhir (01–04) tetap dalam scene
-   1440×900 tanpa timbul; uraian lengkap tetap dalam kartu, urutan heading dan
-   ID anchor tak berubah. Mobile chips (@media max-width: 790px) tidak disentuh. */
 @media (min-width: 791px) {
   .pub-role-branches {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(2, auto);
-    gap: 1rem;
-    border: 0;
-    padding: 0;
+    gap: 1.45rem 2.2rem;
   }
-  .pub-role-anchor::before { display: none; }
 }
 
 /* Ekosistem — Orbital Sinkronisasi: empat projected body dijatuhkan ke empat
@@ -248,18 +404,12 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: transparent;
-  border: 2px solid #13100e;
+  background: radial-gradient(circle, rgba(231, 199, 119, 0.45) 0%, rgba(231, 199, 119, 0.12) 68%, transparent 100%);
+  border: 1.5px solid #e7c777;
+  box-shadow: 0 0 10px rgba(231, 199, 119, 0.35);
   box-sizing: border-box;
   pointer-events: none;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
 }
-.pub-sync-dot[data-satellite="01"] { background-image: url("/orbit/sat-01.png"); }
-.pub-sync-dot[data-satellite="02"] { background-image: url("/orbit/sat-02.png"); }
-.pub-sync-dot[data-satellite="03"] { background-image: url("/orbit/sat-03.png"); }
-.pub-sync-dot[data-satellite="04"] { background-image: url("/orbit/sat-04.png"); }
 
 /* Choreographic rings: satu ring per tujuan, tidak satu generik untuk semua.
    Dibuat oleh choreograph() pada commit dan dihapus pada cleanup. Inert,

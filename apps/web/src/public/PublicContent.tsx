@@ -1,6 +1,6 @@
 import { createSignal, Match, Switch, onCleanup } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { ArrowLeft, RotateCcw } from "@lucide/solid";
+import { AlertTriangle, ArrowLeft, Info, RotateCcw } from "@lucide/solid";
 import type { Destination, PublicPath } from "./orbit";
 import "./destinations.css";
 
@@ -25,7 +25,13 @@ const headings: Record<Destination["path"], readonly [string, string, string]> =
   "/demo": ["Masuk ke", "Workspace.", "Pilih akun simulasi untuk mencoba alur kerja ORBIT. Jangan masukkan data atau kredensial asli."],
 };
 
-export function PublicContent(props: { target: Destination; activate: (event: MouseEvent, path: PublicPath, intent: "context") => void; chooser: () => JSX.Element }): JSX.Element {
+export function PublicContent(props: {
+  target: Destination;
+  activate: (event: MouseEvent, path: PublicPath, intent: "context") => void;
+  chooser: () => JSX.Element;
+  stageLayer?: 1 | 2 | 3 | 4 | undefined;
+  onStageLayer?: (layer: 1 | 2 | 3 | 4 | undefined) => void;
+}): JSX.Element {
   const target = props.target;
   // Desktop (>=791px): role description lives inline in the card, so the role
   // name is plain text (no dead link to the hidden description block).
@@ -48,6 +54,8 @@ export function PublicContent(props: { target: Destination; activate: (event: Mo
     </a>
   );
 
+  const layerStage = (idx: number) => (idx + 1) as 1 | 2 | 3 | 4;
+
   return (
     <article class="pub-atlas" data-destination={target.number}>
       <header class="pub-atlas-title">
@@ -63,22 +71,30 @@ export function PublicContent(props: { target: Destination; activate: (event: Mo
               <div><dt><span aria-hidden="true">02</span> Solusi</dt><dd>Satu alur menyiapkan jadwal, memeriksa batasan, dan mencatat keputusan. Draf serta usulan perubahan dipisahkan dari jadwal aktif.</dd></div>
               <div><dt><span aria-hidden="true">03</span> Tujuan</dt><dd>Setiap peran bisa menemukan jadwal yang berlaku dan memahami alasan, dampak, serta status perubahan yang relevan.</dd></div>
             </dl>
+            <div class="pub-callout-group" aria-label="Peringatan dan informasi tambahan">
+              <section class="pub-callout" data-kind="warning" aria-label="Peringatan">
+                <p class="pub-callout-head"><AlertTriangle size={14} aria-hidden="true" /> Peringatan</p>
+                <p>Draf serta usulan perubahan dipisahkan dari jadwal aktif; perubahan kelas belum berlaku sebelum disetujui.</p>
+              </section>
+              <aside class="pub-callout" data-kind="info" aria-label="Informasi tambahan">
+                <p class="pub-callout-head"><Info size={14} aria-hidden="true" /> Informasi tambahan</p>
+                <p>Seluruh penyusunan jadwal, pemeriksaan benturan, dan riwayat keputusan tercatat di satu alur yang sama.</p>
+              </aside>
+            </div>
           </Match>
           <Match when={target.path === "/ekosistem"}>
-            <section class="pub-role-map" aria-label="Hubungan peran dengan jadwal aktif">
-              <div class="pub-role-hub" id="pub-role-hub">
-                <h2>Jadwal aktif</h2>
-                <p>Acuan setelah draf disetujui dan terbit.</p>
-              </div>
+            <section class="pub-role-map" aria-label="Peran dalam jadwal akademik">
               <ul class="pub-role-branches">
                 {roles.map(([role, action, description], i) => (
                   <li id={`pub-role-anchor-${role.toLowerCase()}`} class="pub-role-anchor" data-role={role}>
-                    <span class="pub-index" aria-hidden="true">0{i + 1}</span>
-                    {mobile() ? (
-                      <a class="pub-role-name" href={`#pub-role-desc-${role.toLowerCase()}`}>{role}</a>
-                    ) : (
-                      <span class="pub-role-name">{role}</span>
-                    )}
+                    <div class="pub-role-head">
+                      <span class="pub-index" aria-hidden="true">0{i + 1}</span>
+                      {mobile() ? (
+                        <a class="pub-role-name" href={`#pub-role-desc-${role.toLowerCase()}`}>{role}</a>
+                      ) : (
+                        <span class="pub-role-name">{role}</span>
+                      )}
+                    </div>
                     <div class="pub-role-body">
                       <p class="pub-card-action">{action}</p>
                       <p>{description}</p>
@@ -96,42 +112,82 @@ export function PublicContent(props: { target: Destination; activate: (event: Mo
                 ))}
               </section>
             </section>
+            <div class="pub-callout-group" aria-label="Peringatan dan informasi tambahan">
+              <section class="pub-callout" data-kind="warning" aria-label="Peringatan">
+                <p class="pub-callout-head"><AlertTriangle size={14} aria-hidden="true" /> Peringatan</p>
+                <p>Setiap peran memiliki batas wewenang masing-masing; pengajuan dan perubahan jadwal tetap memerlukan keputusan Kaprodi.</p>
+              </section>
+              <aside class="pub-callout" data-kind="info" aria-label="Informasi tambahan">
+                <p class="pub-callout-head"><Info size={14} aria-hidden="true" /> Informasi tambahan</p>
+                <p>Keempat peran memakai acuan jadwal aktif yang sama agar informasi kuliah dan perubahan selalu selaras.</p>
+              </aside>
+            </div>
           </Match>
           <Match when={target.path === "/cara-kerja"}>
             <h2 class="pub-section-title">Siklus jadwal semester</h2>
             <ol class="pub-timeline pub-lifecycle" aria-label="Transfer orbital dari draf ke jadwal aktif">
-              {steps.map(([name, description], i) => (
-                <li id={`pub-stage-${name.toLowerCase().replace(/ /g, "-")}`} class="pub-stage" data-stage={String(i + 1)}>
-                  <span class="pub-index" aria-hidden="true">0{i + 1}</span>
-                  <div>
-                    <h3>{name}</h3>
-                    <p>{description}</p>
-                    {i === 2 && (
-                      <p id="pub-transfer-revision" class="pub-stage-branch"><RotateCcw aria-hidden="true" /> Jika draf dikembalikan, BAAK mengulang tahap 02.</p>
-                    )}
-                  </div>
-                </li>
-              ))}
+              {steps.map(([name, description], i) => {
+                const layerNum = layerStage(i);
+                const isActive = () => props.stageLayer === layerNum;
+                return (
+                  <li
+                    id={`pub-stage-${name.toLowerCase().replace(/ /g, "-")}`}
+                    class="pub-stage"
+                    data-stage={String(layerNum)}
+                    data-active={isActive() ? "true" : undefined}
+                    tabindex={0}
+                    onPointerEnter={(event) => { if (event.pointerType !== "touch") props.onStageLayer?.(layerNum); }}
+                    onPointerLeave={(event) => { if (event.pointerType !== "touch") props.onStageLayer?.(undefined); }}
+                    onFocus={() => props.onStageLayer?.(layerNum)}
+                    onBlur={() => props.onStageLayer?.(undefined)}
+                    onClick={() => props.onStageLayer?.(props.stageLayer === layerNum ? undefined : layerNum)}
+                  >
+                    <div class="pub-stage-card">
+                      <div class="pub-stage-head">
+                        <span class="pub-index" aria-hidden="true">0{i + 1}</span>
+                        <h3>{name}</h3>
+                      </div>
+                      <p>{description}</p>
+                    </div>
+                    <span class="pub-stage-node" aria-hidden="true" />
+                  </li>
+                );
+              })}
             </ol>
-            <aside class="pub-after" aria-label="Perubahan setelah publikasi">
-              <p class="pub-kicker"><span /> Setelah terbit</p>
-              <h2>Jadwal aktif tidak berubah saat usulan masih ditinjau.</h2>
-              <ol class="pub-change-flow">
-                <li><strong>Dosen mengajukan perubahan.</strong> Pertukaran jadwal perlu persetujuan dosen terkait sebelum Kaprodi meninjau usulan.</li>
-                <li><strong>Kaprodi memutuskan.</strong> Jika validasi ulang lolos dan Kaprodi menyetujui usulan, perubahan langsung berlaku.</li>
-              </ol>
-              <p>Jika usulan ditolak, dibatalkan, atau kedaluwarsa, jadwal aktif tetap sama.</p>
-              <p class="pub-caption">Demo menyediakan penjadwalan ulang. Pertukaran jadwal belum tersedia.</p>
-            </aside>
+            <div class="pub-callout-group" aria-label="Peringatan dan informasi tambahan">
+              <section class="pub-callout" data-kind="warning" aria-label="Peringatan">
+                <p class="pub-callout-head"><AlertTriangle size={14} aria-hidden="true" /> Peringatan</p>
+                <p id="pub-transfer-revision" class="pub-callout-note"><RotateCcw size={15} aria-hidden="true" /><span>Jika draf dikembalikan, BAAK mengulang tahap 02.</span></p>
+                <p class="pub-callout-subnote">Demo menyediakan penjadwalan ulang. Pertukaran jadwal belum tersedia.</p>
+              </section>
+              <aside class="pub-callout pub-after" data-kind="info" aria-label="Perubahan setelah publikasi">
+                <p class="pub-callout-head"><Info size={14} aria-hidden="true" /> Informasi tambahan</p>
+                <p class="pub-callout-subhead">Setelah terbit — Jadwal aktif tidak berubah saat usulan masih ditinjau.</p>
+                <ol class="pub-change-flow">
+                  <li><strong>Dosen mengajukan perubahan.</strong> Pertukaran jadwal perlu persetujuan dosen terkait sebelum Kaprodi meninjau usulan.</li>
+                  <li><strong>Kaprodi memutuskan.</strong> Jika validasi ulang lolos dan Kaprodi menyetujui usulan, perubahan langsung berlaku.</li>
+                </ol>
+                <p>Jika usulan ditolak, dibatalkan, atau kedaluwarsa, jadwal aktif tetap sama.</p>
+              </aside>
+            </div>
           </Match>
           <Match when={target.path === "/demo"}>
             <div class="pub-gateway" id="pub-gateway">
               <div class="pub-gateway-passage" id="pub-gateway-passage">
-                <div class="pub-gateway-ring" aria-hidden="true"></div>
                 <div id="pub-gateway-chooser" class="pub-gateway-chooser">
                   <div class="pub-gateway-shell" id="pub-gateway-shell">{props.chooser()}</div>
                 </div>
               </div>
+            </div>
+            <div class="pub-callout-group" aria-label="Peringatan dan informasi tambahan">
+              <section class="pub-callout" data-kind="warning" aria-label="Peringatan">
+                <p class="pub-callout-head"><AlertTriangle size={14} aria-hidden="true" /> Peringatan</p>
+                <p>Akun dan jadwal simulasi bersifat sintetis. Jangan masukkan data pribadi atau kredensial asli.</p>
+              </section>
+              <aside class="pub-callout" data-kind="info" aria-label="Informasi tambahan">
+                <p class="pub-callout-head"><Info size={14} aria-hidden="true" /> Informasi tambahan</p>
+                <p>Pilih akun peran tanpa kata sandi untuk mencoba ruang kerja ORBIT; data simulasi dapat dikembalikan ke awal kapan saja.</p>
+              </aside>
             </div>
           </Match>
         </Switch>

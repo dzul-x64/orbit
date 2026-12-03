@@ -90,16 +90,32 @@ function candidatesFor(node: AnchorNode, w: number, h: number, viewport: { w: nu
   const gap = node.radius + 14;
   const cx = node.x;
   const cy = node.y;
+  const ring1 = gap;
+  const ring2 = gap * 2.95;
+  const ring3 = gap * 4.25;
   const base: [number, number][] = [
-    [cx + gap, cy], // right
-    [cx - gap - w, cy], // left
-    [cx, cy + gap], // below
-    [cx, cy - gap - h], // above
-    [cx + gap, cy + gap], // below-right
-    [cx - gap - w, cy + gap], // below-left
-    [cx + gap, cy - gap - h], // above-right
-    [cx - gap - w, cy - gap - h], // above-left
+    [cx + ring1, cy], // right
+    [cx - ring1 - w, cy], // left
+    [cx, cy + ring1], // below
+    [cx, cy - ring1 - h], // above
+    [cx + ring1, cy + ring1], // below-right
+    [cx - ring1 - w, cy + ring1], // below-left
+    [cx + ring1, cy - ring1 - h], // above-right
+    [cx - ring1 - w, cy - ring1 - h], // above-left
     [cx - w / 2, cy], // centred on anchor
+    // Outer concentric escape ring when two satellites pass near each other or near core
+    [cx + ring2, cy - h * 0.5],
+    [cx - ring2 - w, cy - h * 0.5],
+    [cx - w * 0.5, cy + ring2],
+    [cx - w * 0.5, cy - ring2 - h],
+    [cx + ring2, cy + ring2 * 0.75],
+    [cx - ring2 - w, cy + ring2 * 0.75],
+    [cx + ring2, cy - ring2 * 0.75 - h],
+    [cx - ring2 - w, cy - ring2 * 0.75 - h],
+    [cx + ring3, cy - h * 0.5],
+    [cx - ring3 - w, cy - h * 0.5],
+    [cx - w * 0.5, cy + ring3],
+    [cx - w * 0.5, cy - ring3 - h],
   ];
   const seen = new Set<string>();
   const out: Candidate[] = [];

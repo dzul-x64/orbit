@@ -186,7 +186,16 @@ export function choreograph(path: PublicPath, source: Source): () => void {
   }
 
   document.body.appendChild(svg);
+  // Fade transient visual guide smoothly out after animation settles so red paths
+  // on /cara-kerja and ring guides on /demo do not stay frozen over readable content.
+  const fadeTimer = typeof setTimeout === "function"
+    ? setTimeout(() => {
+        svg.style.transition = "opacity 260ms ease-out";
+        svg.style.opacity = "0";
+      }, DURATION + 140)
+    : undefined;
   return () => {
+    if (fadeTimer !== undefined) clearTimeout(fadeTimer);
     cleanup();
     svg.remove();
   };
