@@ -39,6 +39,10 @@ and generated artifacts.
 - The recommended Git-integrated deploy needs no API token: connect the GitHub
   repository in the Cloudflare dashboard and let Pages build from the selected
   branch.
+- For automated GitHub Actions deployment via Wrangler (`.github/workflows/deploy-pages.yml` + root `wrangler.toml`):
+  - Configure repository secrets `CLOUDFLARE_API_TOKEN` (`Pages:Edit`) and `CLOUDFLARE_ACCOUNT_ID` in **GitHub → Settings → Secrets and variables → Actions**.
+  - Target project defaults to `orbit` (overrideable with repository variable `CLOUDFLARE_PAGES_PROJECT`).
+  - Pushes to `main` deploy to production; same-repo pull requests publish preview builds, and `workflow_dispatch` allows manual runs. If the Cloudflare secrets are missing, verification still runs and the deploy step logs a warning instead of failing the workflow.
 
 ## Verification before publishing a build
 

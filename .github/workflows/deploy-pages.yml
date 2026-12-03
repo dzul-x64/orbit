@@ -1,0 +1,135 @@
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/web/**"
+      - "package.json"
+      - "bun.lock"
+      - "wrangler.toml"
+      - ".github/workflows/deploy-pages.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "apps/web/**"
+      - "package.json"
+      - "bun.lock"
+      - "wrangler.toml"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  verify:
+    name: Verify & Build Web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck web
+        working-directory: apps/web
+        run: bun run typecheck
+
+      - name: Lint web source
+        working-directory: apps/web
+        run: bunx biome lint --only=noUnusedImports --only=noUnusedVariables --only=noUnreachable --only=noInvalidUseBeforeDeclaration src/index.tsx src/domain src/application src/demo src/public src/workspace tests/unit/public-tier-audio.test.ts
+
+      - name: Run web unit tests
+        working-directory: apps/web
+        run: bun run test:unit
+
+      - name: Build web production bundle
+        working-directory: apps/web
+        run: bun run build
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-web-dist
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: verify
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout configuration
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            wrangler.toml
+          sparse-checkout-cone-mode: false
+
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: orbit-web-dist
+          path: apps/web/dist
+
+      - name: Resolve Cloudflare target branch
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "branch=${{ github.head_ref }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "branch=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check Cloudflare credentials
+        id: cf_auth
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret is missing; skipping Cloudflare Pages deploy."
+            {
+              echo "### Cloudflare Pages deploy skipped"
+              echo "Add repository secrets \`CLOUDFLARE_API_TOKEN\` and \`CLOUDFLARE_ACCOUNT_ID\` in GitHub Settings to enable automated deployment to project \`${{ vars.CLOUDFLARE_PAGES_PROJECT || 'orbit' }}\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Publish to Cloudflare Pages
+        id: wrangler_deploy
+        if: steps.cf_auth.outputs.configured == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          command: pages deploy apps/web/dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'orbit' }} --branch=${{ steps.target.outputs.branch }} --commit-hash=${{ github.sha }}
+
+      - name: Write deployment summary
+        if: steps.cf_auth.outputs.configured == 'true' && steps.wrangler_deploy.outcome == 'success'
+        run: |
+          {
+            echo "### Cloudflare Pages deployment succeeded"
+            echo "- Project: \`${{ vars.CLOUDFLARE_PAGES_PROJECT || 'orbit' }}\`"
+            echo "- Branch: \`${{ steps.target.outputs.branch }}\`"
+            echo "- URL: ${{ steps.wrangler_deploy.outputs.deployment-url }}"
+          } >> "$GITHUB_STEP_SUMMARY"
