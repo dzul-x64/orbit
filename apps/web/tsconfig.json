@@ -22,6 +22,6 @@
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*", "index.html"],
+  "include": ["src/**/*", "panda.config.ts", "tests/type-fixtures/**/*", "index.html"],
   "exclude": ["node_modules", "dist", "styled-system", "src/prototype"]
 }

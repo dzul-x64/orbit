@@ -12,6 +12,7 @@
     "build": "panda cssgen --minify && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "typecheck": "panda codegen && tsc --noEmit",
+    "check:styles": "bun run scripts/check-style-contract.ts --enforce",
     "lint": "biome lint --only=noUnusedImports --only=noUnusedVariables --only=noUnreachable --only=noInvalidUseBeforeDeclaration src/index.tsx src/domain src/application src/demo src/public src/workspace tests/e2e",
     "test:unit": "bun test tests/unit src/domain src/application src/demo",
     "test:e2e": "playwright test"

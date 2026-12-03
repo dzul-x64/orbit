@@ -4,13 +4,15 @@ import { Orbit } from "@lucide/solid";
 import { SatelliteMark, Starfield } from "./OrbitalScene";
 import { destinations, type Motion, type PublicPath } from "./orbit";
 import { detectDeviceTier, type RendererPreference, type Tier } from "./device-tier";
+import { derivePublicNavState, rendererStatusSummary, type FallbackReason } from "./nav-state";
 import {
   type AmbienceLayer,
   type AmbiencePrefs,
   createSpaceAmbience,
   defaultAmbiencePrefs,
 } from "./space-audio";
-import { createFlatProjector, createSpatial, type EvaluatedPose, type SceneFrame, type SceneNode } from "./spatial";
+import { createFlatProjector, type EvaluatedPose, type SceneFrame, type SceneNode } from "./spatial";
+import type { createSpatial } from "./spatial-webgl";
 import { renderSky } from "./sky";
 import {
   clamp,
@@ -25,7 +27,45 @@ import {
 } from "./journey";
 import { layoutAnchors, type Exclusion, type Placement } from "./anchor-layout";
 import { PublicContent } from "./PublicContent";
-import "./public.css";
+import { cx } from "../../styled-system/css";
+import { MEDIA_QUERIES } from "../styles/breakpoints";
+import { clearCssVar, cssVars, deg, percent, px, scalar, setCssVar } from "../styles/runtime-bridge";
+import {
+  pubAtmosphere,
+  pubAudioSvg,
+  pubAudioTrigger,
+  pubCompact,
+  pubField,
+  pubFieldPick,
+  pubGolden,
+  pubInline,
+  pubLanding,
+  pubLeaders,
+  pubModeAudio,
+  pubModeCheckRow,
+  pubModeLayers,
+  pubModeMotion,
+  pubModeNote,
+  pubModePanel,
+  pubModeRetry,
+  pubModeSlider,
+  pubModeSublabel,
+  pubModeTrigger,
+  pubNotFound,
+  pubOrbitSpin,
+  pubPickRing,
+  pubRoot,
+  pubRouteLinks,
+  pubSatellite,
+  pubSatellites,
+  pubSatelliteSymbol,
+  pubSkip,
+  pubSkyCanvas,
+  pubSpaceCanvas,
+  pubSrOnly,
+  pubSyncDot,
+  pubSyncLayer,
+} from "../styles/public.styles";
 
 type Evidence = { phase?: number; time?: number; frame?: SceneFrame; nodes?: readonly SceneNode[]; sample?: (time: number) => void };
 declare global { interface Window { __orbitEvidence?: Evidence } }
@@ -33,102 +73,6 @@ const preferenceKey = "orbit.public.presentation.v1";
 const about = "/tentang-sistem";
 type Travel = { to: PublicPath; anchor: PublicPath; duration: number; time: number; from: Pose; fromPose?: EvaluatedPose; committed: boolean };
 let serial = 0;
-// Statis engages the existing pause clock (freeze at last displayed phase,
-// never zeroing phase/aim/camera/orientation); tracked separately from manual
-// pause so deselecting Statis resumes smoothly without clobbering a manual pause.
-let staticEngaged = false;
-
-// Renderer switch crossfade decision. Kept off when motion is disabled,
-// reduced motion is requested, either side is static, or the tier is unchanged.
-export function wantsXfade(motion: string, reduced: boolean, current: Tier, requested: Tier): boolean {
-  return motion !== "off" && !reduced && requested !== "static" && current !== "static" && requested !== current;
-}
-
-// Snapshot the currently painted canvas so its pixels survive a renderer swap.
-export function snapshotCanvas(el: HTMLCanvasElement): HTMLImageElement | null {
-  try {
-    const img = new Image();
-    img.src = el.toDataURL();
-    return img;
-  } catch { return null; }
-}
-
-// Disposable crossfade overlay: holds the previous scene's pixels while the
-// requested renderer starts, then crossfades into its first real paint.
-// `begin` arms it (overlay shown, new canvas hidden behind it); `commit`
-// starts the crossfade once the new renderer has painted; `cancel` removes
-// every handle (overlay, rAF, inline opacity).
-export function makeCanvasXfade({
-  field,
-  size,
-  now = performance.now,
-  raf = requestAnimationFrame,
-  cancelRaf = cancelAnimationFrame,
-}: {
-  field: () => HTMLElement;
-  size: () => [number, number];
-  now?: () => number;
-  raf?: typeof requestAnimationFrame;
-  cancelRaf?: typeof cancelAnimationFrame;
-}) {
-  const DUR = 350;
-  let overlay: HTMLElement | null = null;
-  let target: HTMLCanvasElement | null = null;
-  let handle = 0;
-  let armed = false;
-  let started = false;
-  let startTime = 0;
-
-  const clear = () => {
-    cancelRaf(handle);
-    handle = 0;
-    started = false; armed = false;
-    if (target) { target.style.opacity = ""; target = null; }
-    if (overlay) { overlay.remove(); overlay = null; }
-  };
-
-  function begin(img: HTMLImageElement | null, targetCanvas: HTMLCanvasElement) {
-    clear();
-    const f = field();
-    const [w, h] = size();
-    overlay = document.createElement("div");
-    overlay.className = "pub-xfade";
-    overlay.style.position = "absolute";
-    overlay.style.inset = "0";
-    overlay.style.width = Math.max(0, w) + "px";
-    overlay.style.height = Math.max(0, h) + "px";
-    overlay.style.zIndex = "6";
-    overlay.style.opacity = "1";
-    if (img) {
-      img.style.display = "block";
-      img.style.width = "100%";
-      img.style.height = "100%";
-      img.style.objectFit = "contain";
-      overlay.appendChild(img);
-    }
-    f.appendChild(overlay);
-    target = targetCanvas;
-    target.style.opacity = "0";
-    armed = true;
-  }
-
-  function commit() {
-    if (!armed || !target || !overlay) return;
-    armed = false; started = true;
-    startTime = now();
-    const tick = (t: number) => {
-      if (!started) return;
-      const k = Math.min(1, (t - startTime) / DUR);
-      overlay!.style.opacity = String(Math.max(0, 1 - k));
-      target!.style.opacity = String(k);
-      if (k >= 1) { clear(); return; }
-      handle = raf(tick);
-    };
-    handle = raf(tick);
-  }
-
-  return { begin, commit, cancel: clear };
-}
 
 const AMBIENCE_LAYER_LABELS: readonly { key: AmbienceLayer; label: string }[] = [
   { key: "space", label: "Ruang angkasa" },
@@ -153,10 +97,11 @@ function AudioMorphIcon(props: { active: boolean; instant: boolean }): JSX.Eleme
   const [morph, setMorph] = createSignal(props.active ? 1 : 0);
   let raf = 0;
 
-  createEffect(() => props.active, (active) => {
+  createEffect(() => [props.active, props.instant] as const, ([active, instant]) => {
     const target = active ? 1 : 0;
     cancelAnimationFrame(raf);
-    if (props.instant || typeof requestAnimationFrame === "undefined") {
+    raf = 0;
+    if (instant || typeof requestAnimationFrame === "undefined") {
       setMorph(target);
       return;
     }
@@ -177,7 +122,8 @@ function AudioMorphIcon(props: { active: boolean; instant: boolean }): JSX.Eleme
 
   return (
     <svg
-      class="pub-audio-svg"
+      class={pubAudioSvg}
+      data-audio-svg=""
       width="20"
       height="20"
       viewBox="0 0 24 24"
@@ -204,7 +150,7 @@ type StoredPreferences = {
 
 function sanitizeAudioPrefs(raw: unknown): AmbiencePrefs {
   const base = defaultAmbiencePrefs();
-  if (!raw || typeof raw !== "object") return base;
+  if (!raw || typeof raw !== "object") return { ...base, enabled: false };
   const obj = raw as Partial<AmbiencePrefs> & { layers?: Partial<Record<AmbienceLayer, unknown>> };
   const layers = { ...base.layers };
   if (obj.layers && typeof obj.layers === "object") {
@@ -216,7 +162,7 @@ function sanitizeAudioPrefs(raw: unknown): AmbiencePrefs {
     ? Math.max(0, Math.min(1, obj.volume))
     : base.volume;
   return {
-    enabled: typeof obj.enabled === "boolean" ? obj.enabled : base.enabled,
+    enabled: typeof obj.enabled === "boolean" ? obj.enabled : false,
     volume,
     layers,
   };
@@ -248,7 +194,7 @@ function readPreferences(): StoredPreferences {
       rendererPref: "auto",
       renderer: detectDeviceTier(),
       motion: "full",
-      audio: defaultAmbiencePrefs(),
+      audio: { ...defaultAmbiencePrefs(), enabled: false },
     };
   }
 }
@@ -256,11 +202,13 @@ function readPreferences(): StoredPreferences {
 export default function PublicExperience(props: { path: string; navigate: (path: string) => void; children?: JSX.Element }): JSX.Element {
   const id = `orbit-public-${++serial}`;
   const evidence = import.meta.env.MODE === "evidence" ? (window.__orbitEvidence ??= {}) : undefined;
-  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const media = window.matchMedia(MEDIA_QUERIES.reducedMotion);
   const [prefs, setPrefs] = createSignal(readPreferences());
   const [reduced, setReduced] = createSignal(media.matches);
   const [visible, setVisible] = createSignal(!document.hidden);
   const [tier, setTier] = createSignal<Tier>("static");
+  const [fallbackReason, setFallbackReason] = createSignal<FallbackReason | undefined>(undefined);
+  const requestedTier = () => prefs().renderer;
   const [zoom, setZoom] = createSignal(1);
   const [focus, setFocus] = createSignal<PublicPath>();
   const [hover, setHover] = createSignal<PublicPath>();
@@ -273,21 +221,33 @@ export default function PublicExperience(props: { path: string; navigate: (path:
   const [orbitDeg, setOrbitDeg] = createSignal(0);
   const [panelOpen, setPanelOpen] = createSignal(false);
   const current = createMemo(() => destinations.find((target) => target.path === props.path));
+  const isHome = () => props.path === "/";
+  const isUnknown = () => !isHome() && !current();
   const route = (): PublicPath => current()?.path ?? "/";
   const motion = () => reduced() ? "off" : prefs().motion;
   // Label satelit adalah representasi tunggal setiap tujuan; tidak ada daftar
   // tujuan sekunder yang selalu terlihat. Fallback navigasi muncul otomatis
-  // saat label terhalang planet/layar atau saat gerak nonaktif (off).
-  const spatialNav = () => route() === "/" && placedPaths().length > 0 && !signature() && motion() !== "off";
-  const canSteer = () => route() === "/" && motion() === "full" && tier() !== "static" && !paused() && !signature();
+  // saat label terhalang planet/layar, belum ada label spatial, atau saat gerak nonaktif (off).
+  const navState = createMemo(() => derivePublicNavState({
+    route: isHome() ? "/" : route(),
+    motion: motion(),
+    placedPaths: placedPaths(),
+    traveling: Boolean(signature()),
+  }));
+  const spatialNav = () => isHome() && navState().spatialNav;
+  const canSteer = () => isHome() && motion() === "full" && tier() !== "static" && !paused() && !signature();
   const locked = () => focus() ?? hover();
   const links: Partial<Record<PublicPath, HTMLAnchorElement>> = {};
   const traces: Partial<Record<PublicPath, SVGPathElement>> = {};
   const sizes = new Map<PublicPath, readonly [number, number]>();
   let syncLayer: HTMLElement | undefined;
   const syncAnims = new Map<PublicPath, Animation>();
-  const [syncPending, setSyncPending] = createSignal<{ pairs: { path: PublicPath; from: [number, number]; radius: number }[] }>();
+  let journeyToken = 0;
+  let syncRaf = 0;
+  const [syncPending, setSyncPending] = createSignal<{ token: number; pairs: { path: PublicPath; from: [number, number]; radius: number }[] }>();
   let main!: HTMLElement, golden!: HTMLDivElement, field!: HTMLDivElement, leadersSvg!: SVGSVGElement;
+  let compactNav: HTMLElement | undefined;
+  let satellitesNav: HTMLElement | undefined;
   let canvas!: HTMLCanvasElement, flat!: HTMLCanvasElement, ring!: SVGCircleElement, sky!: HTMLCanvasElement;
   let skyCtx: CanvasRenderingContext2D | null = null;
   // WebGL context attributes are immutable per canvas; track which tier's
@@ -297,35 +257,82 @@ export default function PublicExperience(props: { path: string; navigate: (path:
   let canvasLost = false;
   let menuButton!: HTMLButtonElement, audioButton!: HTMLButtonElement, displayPanel!: HTMLDivElement;
   let spatial: ReturnType<typeof createSpatial> | undefined;
+  let configureToken = 0;
+  let disposed = false;
+  let loadedWebGLModule: typeof import("./spatial-webgl") | undefined;
+  let resizeRaf = 0;
+  let geometryDirty = true;
+  let cachedGeometry: { ox: number; oy: number; uiExclusions: Exclusion[]; flatDpr: number } = { ox: 0, oy: 0, uiExclusions: [], flatDpr: 0 };
+  let lastLayoutSolvedAt = -Infinity;
+  let lastLayoutSelected: PublicPath | undefined;
+  let lastLayoutMotion: Motion | undefined;
+  let lastSolvedNodes: { path: PublicPath; x: number; y: number; visible: boolean }[] = [];
+  const writtenLabelX = new Map<PublicPath, string>();
+  const writtenLabelY = new Map<PublicPath, string>();
+  const writtenTraceD = new Map<PublicPath, string>();
+  let wasTravelActive = false;
+  let lastDestPaintAt = 0;
+  let forcePaint = false;
   const projector = createFlatProjector();
   const ambience = createSpaceAmbience(prefs().audio);
   let fallback: CanvasRenderingContext2D | null = null;
   let width = 0, height = 0, raf = 0, last = 0, phase = 0;
-  const orbitEpoch = performance.now();
+  let orbitPhase = 0;
   let pausedAt: number | undefined;
-  let pausedDuration = 0;
+  let hiddenAt: number | undefined;
+  let staticEngaged = false;
   let poor = 0, measured = 0, poorWindows = 0;
   let aim: [number, number] = [0, 0], look: [number, number] = [0, 0];
   let nodes: SceneNode[] = [];
   let prevPlacements: Placement[] = [];
-  // Bounded drag state (click vs drag separated by threshold).
-  let dragStart: [number, number] | null = null;
-  let dragPointer: number | undefined;
-  let dragStartAim: [number, number] = [0, 0];
-  let dragged = false;
-  let suppressClick = false;
+  // Bounded single-pointer drag state (PUB-09).
+  let drag: { pointerId: number; startX: number; startY: number; startAim: [number, number]; moved: boolean } | null = null;
+  let suppressClickPointerId: number | undefined;
   let pointerPos: { x: number; y: number } | undefined;
   // Bounded exploration limits (yaw/pitch in aim units).
   const DRAG_LIMIT: [number, number] = [0.32, 0.24];
   const DRAG_THRESHOLD = 4;
   let pose = rest(route()), travel: Travel | undefined, expected: PublicPath | undefined;
-  let previousRoute: PublicPath | undefined, origin: PublicPath | undefined;
+  let previousRoute: PublicPath | undefined, origin: PublicPath | undefined, pendingReturnOrigin: PublicPath | undefined;
   let feasibleSince = -Infinity;
-  const focusCompact = (path?: PublicPath) => queueMicrotask(() => {
-    const nav = document.getElementById(`${id}-fallback`);
-    if (nav && !nav.hidden) (path ? [...nav.querySelectorAll("a")].find(a => a.getAttribute("href") === path) ?? nav : nav).focus({ preventScroll: true });
-    else menuButton?.focus({ preventScroll: true });
-  });
+  const focusLandingFallback = (path?: PublicPath) => {
+    const nav = compactNav;
+    if (nav && nav.isConnected && !nav.hidden && !nav.inert) {
+      const link = path
+        ? [...nav.querySelectorAll("a")].find((a) => a.getAttribute("href") === path)
+        : nav.querySelector("a");
+      if (link && !link.closest("[inert],[hidden]")) {
+        link.focus({ preventScroll: true });
+        return;
+      }
+    }
+    const heading = main?.querySelector<HTMLElement>("h1");
+    if (heading && heading.isConnected) {
+      heading.focus({ preventScroll: true });
+      return;
+    }
+    main?.focus({ preventScroll: true });
+  };
+  const restoreLandingFocus = () => {
+    if (route() !== "/" || signature()) return;
+    const active = document.activeElement;
+    const withinMain = !active || active === document.body || active === document.documentElement || active === main || main?.contains(active);
+    if (!withinMain) {
+      pendingReturnOrigin = undefined;
+      return;
+    }
+    const targetPath = pendingReturnOrigin;
+    pendingReturnOrigin = undefined;
+    if (targetPath && spatialNav()) {
+      const link = links[targetPath];
+      if (link && link.isConnected && !link.inert && link.style.visibility !== "hidden") {
+        link.focus({ preventScroll: true });
+        return;
+      }
+    }
+    focusLandingFallback(targetPath);
+  };
+  const focusCompact = (path?: PublicPath) => queueMicrotask(() => { focusLandingFallback(path); });
 
   function savePreference(change: Partial<StoredPreferences>) {
     const next = { ...prefs(), ...change };
@@ -381,10 +388,7 @@ export default function PublicExperience(props: { path: string; navigate: (path:
       }
       setPaused(true);
     } else if (staticEngaged) {
-      if (pausedAt !== undefined) {
-        pausedDuration += Math.max(0, now - pausedAt);
-        pausedAt = undefined;
-      }
+      pausedAt = undefined;
       staticEngaged = false;
       setPaused(false);
     }
@@ -402,34 +406,69 @@ export default function PublicExperience(props: { path: string; navigate: (path:
   function resize() {
     const rect = field.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    if (rect.width !== width || rect.height !== height) {
-      width = rect.width; height = rect.height;
-      spatial?.resize(width, height);
-      projector.resize(width, height);
-      const scale = Math.min(devicePixelRatio, 1.5);
-      flat.width = Math.round(width * scale); flat.height = Math.round(height * scale);
-      sky.width = width; sky.height = height;
-      try { skyCtx = sky.getContext("2d"); } catch { skyCtx = null; }
+    const nextW = rect.width;
+    const nextH = rect.height;
+    const scale = Math.min(devicePixelRatio || 1, 1.5);
+    const nextFlatW = Math.round(nextW * scale);
+    const nextFlatH = Math.round(nextH * scale);
+    const nextSkyW = Math.round(nextW);
+    const nextSkyH = Math.round(nextH);
+    const sizeChanged = nextW !== width || nextH !== height;
+    const flatChanged = flat.width !== nextFlatW || flat.height !== nextFlatH;
+    const skyChanged = sky.width !== nextSkyW || sky.height !== nextSkyH;
+    if (sizeChanged || flatChanged || skyChanged) {
+      if (Math.abs(nextW - width) > 24 || Math.abs(nextH - height) > 24) {
+        cancelSyncPending();
+      }
+      width = nextW; height = nextH;
+      if (sizeChanged) {
+        spatial?.resize(width, height);
+        projector.resize(width, height);
+      } else if (cachedGeometry.flatDpr !== scale) {
+        spatial?.resize(width, height);
+      }
+      cachedGeometry.flatDpr = scale;
+      if (flatChanged) { flat.width = nextFlatW; flat.height = nextFlatH; }
+      if (skyChanged) {
+        sky.width = nextSkyW; sky.height = nextSkyH;
+        try { skyCtx = sky.getContext("2d"); } catch { skyCtx = null; }
+      }
+      sizes.clear();
+      geometryDirty = true;
     }
-    sizes.clear(); requestPaint();
+    forcePaint = true;
+    requestPaint();
   }
 
-  function useFallback(next: "2d" | "static") {
+  function scheduleResize() {
+    if (resizeRaf || disposed) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      if (!disposed) resize();
+    });
+  }
+
+  function useFallback(next: "2d" | "static", reason?: FallbackReason) {
     spatial?.dispose(); spatial = undefined;
     canvas.hidden = true;
     try { fallback ??= flat.getContext("2d"); } catch { fallback = null; }
     field.toggleAttribute("data-unpainted", !fallback);
-    setTier(fallback ? next : "static"); requestPaint();
+    const effective: Tier = !fallback ? "static" : next;
+    setFallbackReason(!fallback ? (reason ?? "canvas_unavailable") : reason);
+    setTier(effective);
+    syncStaticClock(motion() === "static" || effective === "static");
+    requestPaint();
   }
 
   // WebGL context attributes (esp. antialias) are immutable per canvas, so a
   // simple<->3d switch cannot change quality on the same canvas. When the
   // requested tier's attributes differ (or the context was lost), swap the
   // canvas element for a fresh one, keeping Solid DOM ownership of the tree.
-  function refreshCanvas(requested: Tier) {
-    if (canvasLost || (contextTier !== undefined && contextTier !== requested)) {
+  function refreshCanvas(requested: Tier, forceFresh = false) {
+    if (forceFresh || canvasLost || (contextTier !== undefined && contextTier !== requested)) {
       const fresh = document.createElement("canvas");
-      fresh.className = "pub-space-canvas";
+      fresh.className = canvas.className;
+      fresh.hidden = canvas.hidden;
       canvas.parentElement?.replaceChild(fresh, canvas);
       canvas = fresh;
       canvasLost = false;
@@ -437,22 +476,46 @@ export default function PublicExperience(props: { path: string; navigate: (path:
     }
   }
 
-  function configure(requested: Tier) {
+  function configure(requested: Tier, forceFresh = false, explicitReason?: FallbackReason) {
+    const token = ++configureToken;
     poor = measured = poorWindows = 0;
     syncStaticClock(requested === "static" || motion() === "static");
-    if (requested === "2d" || requested === "static") { useFallback(requested); return; }
-    try {
-      spatial?.dispose(); spatial = undefined;
-      refreshCanvas(requested);
-      spatial = createSpatial(canvas, requested, () => {
-        canvasLost = true; contextTier = undefined;
-        useFallback("2d");
-      });
-      contextTier = requested;
-      spatial.resize(width, height);
-      canvas.hidden = false;
-      field.removeAttribute("data-unpainted"); setTier(requested); requestPaint();
-    } catch { useFallback("2d"); }
+    if (requested === "2d" || requested === "static") { useFallback(requested, explicitReason); return; }
+
+    const mountSpatial = (mod: typeof import("./spatial-webgl")) => {
+      if (disposed || token !== configureToken) return;
+      try {
+        spatial?.dispose(); spatial = undefined;
+        refreshCanvas(requested, forceFresh);
+        spatial = mod.createSpatial(canvas, requested, () => {
+          canvasLost = true; contextTier = undefined;
+          useFallback("2d", "context_lost");
+        });
+        contextTier = requested;
+        setFallbackReason(explicitReason);
+        spatial.resize(width, height);
+        canvas.hidden = false;
+        field.removeAttribute("data-unpainted"); setTier(requested); requestPaint();
+      } catch { useFallback("2d", "webgl_unavailable"); }
+    };
+
+    if (loadedWebGLModule) {
+      mountSpatial(loadedWebGLModule);
+      return;
+    }
+
+    // Keep 2D fallback ready immediately while dynamic WebGL bundle loads asynchronously (OPT-05).
+    try { fallback ??= flat.getContext("2d"); } catch { fallback = null; }
+    field.toggleAttribute("data-unpainted", !fallback);
+    canvas.hidden = true;
+    requestPaint();
+
+    void import("./spatial-webgl").then((mod) => {
+      loadedWebGLModule = mod;
+      mountSpatial(mod);
+    }).catch(() => {
+      if (!disposed && token === configureToken) useFallback("2d", "webgl_unavailable");
+    });
   }
 
   function measure(delta: number, drawMs: number) {
@@ -467,7 +530,7 @@ export default function PublicExperience(props: { path: string; navigate: (path:
     if (measured < 2000) return;
     poorWindows = poor > measured * .65 ? poorWindows + 1 : 0;
     poor = measured = 0;
-    if (poorWindows === 2) { configure(tier() === "3d" ? "simple" : tier() === "simple" ? "2d" : "static"); }
+    if (poorWindows === 2) { configure(tier() === "3d" ? "simple" : tier() === "simple" ? "2d" : "static", false, "auto_downgrade"); }
   }
 
   function paintFlat(frame: SceneFrame): SceneNode[] {
@@ -482,47 +545,85 @@ export default function PublicExperience(props: { path: string; navigate: (path:
     return { w: size[0], h: size[1] };
   }
 
-  function exclusionRect(el: HTMLElement | undefined): Exclusion | undefined {
+  function exclusionRectWithField(el: HTMLElement | undefined, fieldRect: DOMRect): Exclusion | undefined {
     if (!el) return undefined;
     const r = el.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) return undefined;
-    const f = field.getBoundingClientRect();
-    return { kind: "rect", x: r.left - f.left, y: r.top - f.top, w: r.width, h: r.height };
+    return { kind: "rect", x: r.left - fieldRect.left, y: r.top - fieldRect.top, w: r.width, h: r.height };
   }
 
-  function fieldToLandingOffset(): { ox: number; oy: number } {
-    if (!field || !leadersSvg) return { ox: 0, oy: 0 };
-    const f = field.getBoundingClientRect();
-    const l = leadersSvg.getBoundingClientRect();
-    return { ox: f.left - l.left, oy: f.top - l.top };
+  // Batched geometry snapshot: single read before any DOM writes (OPT-03).
+  function getLayoutGeometry(): { ox: number; oy: number; uiExclusions: Exclusion[] } {
+    if (!field) return cachedGeometry;
+    const popoverOpen = displayPanel?.matches(":popover-open") ?? false;
+    if (geometryDirty || popoverOpen) {
+      const f = field.getBoundingClientRect();
+      const l = leadersSvg?.getBoundingClientRect();
+      const uiExclusions: Exclusion[] = [
+        exclusionRectWithField(menuButton, f),
+        exclusionRectWithField(audioButton, f),
+        showCompactFallback() ? exclusionRectWithField(compactNav, f) : undefined,
+        popoverOpen ? exclusionRectWithField(displayPanel, f) : undefined,
+      ].filter((e): e is Exclusion => Boolean(e));
+      cachedGeometry = {
+        ox: l ? f.left - l.left : 0,
+        oy: l ? f.top - l.top : 0,
+        uiExclusions,
+        flatDpr: cachedGeometry.flatDpr,
+      };
+      geometryDirty = false;
+    }
+    return cachedGeometry;
   }
 
-  function updatePickRing(selected: PublicPath | undefined) {
+  function updatePickRing(selected: PublicPath | undefined, ox: number, oy: number) {
     if (!ring) return;
     if (route() !== "/" || motion() === "off" || (travel && travel.to === "/")) {
-      ring.setAttribute("visibility", "hidden");
+      if (ring.getAttribute("visibility") !== "hidden") ring.setAttribute("visibility", "hidden");
       return;
     }
     const anchor = selected ? nodes.find((node) => node.path === selected && node.visible) : undefined;
-    ring.setAttribute("visibility", anchor ? "visible" : "hidden");
+    const nextVis = anchor ? "visible" : "hidden";
+    if (ring.getAttribute("visibility") !== nextVis) ring.setAttribute("visibility", nextVis);
     if (anchor) {
-      const { ox, oy } = fieldToLandingOffset();
       const ringRadius = Math.max(14, anchor.radius + Math.max(8, anchor.radius * 0.14));
-      ring.setAttribute("cx", (anchor.x + ox).toFixed(2));
-      ring.setAttribute("cy", (anchor.y + oy).toFixed(2));
-      ring.setAttribute("r", ringRadius.toFixed(2));
+      const nextCx = (anchor.x + ox).toFixed(2);
+      const nextCy = (anchor.y + oy).toFixed(2);
+      const nextR = ringRadius.toFixed(2);
+      if (ring.getAttribute("cx") !== nextCx) ring.setAttribute("cx", nextCx);
+      if (ring.getAttribute("cy") !== nextCy) ring.setAttribute("cy", nextCy);
+      if (ring.getAttribute("r") !== nextR) ring.setAttribute("r", nextR);
     }
   }
 
-  function placeLabels(selected: PublicPath | undefined) {
+  function nodesShiftedUnder(threshold: number): boolean {
+    if (lastSolvedNodes.length !== nodes.length) return false;
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i]!;
+      const b = lastSolvedNodes[i]!;
+      if (a.path !== b.path || a.visible !== b.visible) return false;
+      if (a.visible && (Math.abs(a.x - b.x) >= threshold || Math.abs(a.y - b.y) >= threshold)) return false;
+    }
+    return true;
+  }
+
+  function placeLabels(selected: PublicPath | undefined, ox: number, oy: number, uiExclusions: Exclusion[]) {
     if (route() !== "/") return;
     if (signature()) return;
-    const exclusions: Exclusion[] = [
-      exclusionRect(menuButton),
-      exclusionRect(audioButton),
-      exclusionRect(document.getElementById(`${id}-destinations`) ?? undefined),
-      displayPanel.matches(':popover-open') ? exclusionRect(displayPanel) : undefined,
-    ].filter((e): e is Exclusion => Boolean(e));
+    const now = performance.now();
+    const deterministic = Number.isFinite(evidence?.phase) || Number.isFinite(evidence?.time);
+    const currentMotion = motion();
+    const shouldSkipSolve = !deterministic
+      && !geometryDirty
+      && selected === lastLayoutSelected
+      && currentMotion === lastLayoutMotion
+      && prevPlacements.length > 0
+      && now - lastLayoutSolvedAt < 48
+      && nodesShiftedUnder(0.75);
+
+    if (shouldSkipSolve) return;
+
+    const exclusions: Exclusion[] = [...uiExclusions];
     const core = spatial?.core() ?? projector.core();
     if (core) exclusions.push({ kind: "circle", cx: core.x, cy: core.y, r: core.radius + 8 });
     const result = layoutAnchors({
@@ -534,13 +635,16 @@ export default function PublicExperience(props: { path: string; navigate: (path:
       previous: prevPlacements,
       maxAnchorDistance: Math.min(265, Math.max(190, width * .38)),
     });
+    lastLayoutSolvedAt = now;
+    lastLayoutSelected = selected;
+    lastLayoutMotion = currentMotion;
+    lastSolvedNodes = nodes.map((n) => ({ path: n.path, x: n.x, y: n.y, visible: n.visible }));
     // Maximal locally valid subset: placed labels stay spatial, unresolved IDs
     // remain reachable via the compact nav links. prevPlacements keeps the
     // subset for handoff stability; no focus is moved here (no focus loss).
     prevPlacements = result.placements;
     const paths = result.placements.map((p) => p.path) as PublicPath[];
     setPlacedPaths((previous) => previous.length === paths.length && paths.every((path, i) => path === previous[i]) ? previous : paths);
-    const now = performance.now();
     if (result.feasible && result.placements.length === destinations.length) {
       if (!Number.isFinite(feasibleSince)) feasibleSince = now;
       if (motion() === "off" || now - feasibleSince >= 180 || Number.isFinite(evidence?.phase) || motion() === "minimal") {
@@ -551,86 +655,96 @@ export default function PublicExperience(props: { path: string; navigate: (path:
       setFeasible(false);
     }
     // Tangkap elemen aktif + href SEBELUM mutasi inert/visibility, karena
-    // menyetel inert pada elemen yang difokuskan memicu blur segera.
+    // menyetel inert pada elemen yang difokuskan memicu blur segera (PUB-03).
     const preActive = document.activeElement as HTMLElement | null;
-    let preHref: string | undefined;
-    if (preActive && preActive.closest(".pub-satellites")) {
-      preHref = preActive.getAttribute("href") ?? undefined;
-    }
-    const { ox, oy } = fieldToLandingOffset();
+    const preSpatialHref = (preActive?.closest(".pub-satellites")?.querySelector(":focus") as HTMLAnchorElement | null ?? (preActive?.closest(".pub-satellites") ? preActive : null))?.getAttribute("href") as PublicPath | null ?? undefined;
+    const preCompactHref = (preActive?.closest(".pub-compact") ? preActive : null)?.getAttribute("href") as PublicPath | null ?? undefined;
     const byPath = new Map(result.placements.map((p) => [p.path, p]));
+    const showSatellites = isHome() && result.placements.length > 0 && motion() !== "off";
+    if (satellitesNav) {
+      if (satellitesNav.inert !== !showSatellites) satellitesNav.inert = !showSatellites;
+      const nextNavVis = showSatellites ? "visible" : "hidden";
+      if (satellitesNav.style.visibility !== nextNavVis) satellitesNav.style.visibility = nextNavVis;
+    }
     for (const { path } of destinations) {
       const link = links[path];
       if (!link) continue;
       const node = nodes.find((n) => n.path === path);
       const p = byPath.get(path);
-      if (p && node) {
-        // Tautan yang diletakkan spatial tetap terlihat, tidak inert, bisa difokuskan.
-        // Diperhatikan: jangan set `hidden` (display:none) karena itu memadatkan
-        // offsetWidth ke 0 dan mengunci pengukuran/recovery pada resize berikutnya.
-        link.inert = false;
-        link.style.visibility = "";
+      if (p && node && motion() !== "off") {
+        if (link.inert) link.inert = false;
+        if (link.style.visibility !== "") link.style.visibility = "";
         const lx = p.x + ox;
         const ly = p.y + oy;
         const nx = node.x + ox;
         const ny = node.y + oy;
-        link.style.transform = `translate(${lx.toFixed(1)}px,${ly.toFixed(1)}px)`;
+        const xVal = px(Number(lx.toFixed(1)));
+        const yVal = px(Number(ly.toFixed(1)));
+        if (writtenLabelX.get(path) !== xVal) {
+          writtenLabelX.set(path, xVal);
+          setCssVar(link, "--orbit-label-x", xVal);
+        }
+        if (writtenLabelY.get(path) !== yVal) {
+          writtenLabelY.set(path, yVal);
+          setCssVar(link, "--orbit-label-y", yVal);
+        }
         const endX = clamp(nx, lx, lx + p.w);
         const endY = clamp(ny, ly, ly + p.h);
-        traces[path]?.setAttribute("d", `M${nx.toFixed(1)} ${ny.toFixed(1)}L${endX.toFixed(1)} ${endY.toFixed(1)}`);
+        const dVal = `M${nx.toFixed(1)} ${ny.toFixed(1)}L${endX.toFixed(1)} ${endY.toFixed(1)}`;
+        if (writtenTraceD.get(path) !== dVal) {
+          writtenTraceD.set(path, dVal);
+          traces[path]?.setAttribute("d", dVal);
+        }
       } else {
-        // Tidak dapat diletakkan: sembunyikan dari satelit agar tidak ada duplikat dan
-        // fokus tidak tertinggal di link tersembunyi; tautan tetap ada di menu kompakt.
-        // Diperhatikan: pakai `inert` + `visibility`, jangan `hidden` (display:none)
-        // agar offsetWidth tetap terukur saat label kembali ke ukuran muat (recovery).
-        link.inert = true;
-        link.style.visibility = "hidden";
-        link.style.transform = "";
-        traces[path]?.setAttribute("d", "");
+        if (preSpatialHref === path) {
+          const nav = compactNav;
+          const compactLink = nav?.querySelector<HTMLAnchorElement>(`a[href="${path}"]`);
+          if (compactLink && nav && !nav.hidden) {
+            compactLink.hidden = false;
+            compactLink.focus({ preventScroll: true });
+          } else {
+            queueMicrotask(() => focusLandingFallback(path));
+          }
+        }
+        if (!link.inert) link.inert = true;
+        if (link.style.visibility !== "hidden") link.style.visibility = "hidden";
+        if (writtenLabelX.has(path)) {
+          writtenLabelX.delete(path);
+          clearCssVar(link, "--orbit-label-x");
+        }
+        if (writtenLabelY.has(path)) {
+          writtenLabelY.delete(path);
+          clearCssVar(link, "--orbit-label-y");
+        }
+        if (writtenTraceD.get(path) !== "") {
+          writtenTraceD.set(path, "");
+          traces[path]?.setAttribute("d", "");
+        }
       }
     }
-    // Setelah commit DOM: bila tautan aktif hilang dari spatial, pindah fokus ke
-    // representasi terlihat dengan href sama di menu kompakt; selain itu, jangan
-    // memindahkan fokus (tidak pernah mencuri fokus).
-    // Fokus migrasi: bila tautan spatial yang difokuskan hilang dari penampakan,
-    // pindahkan fokus ke representasi kompakt dengan href sama. Gunakan placed set
-    // segera ini (result.placements/byPath), bukan compactPaths() signal, karena
-    // sinyal tersebut bisa belum segar dalam satu paint sinkron (Solid batching),
-    // terutama saat loop repaint berhenti (evidence fase tetap).
-    const compactNow = motion() === "off"
-      ? destinations.map((d) => d.path)
-      : destinations.filter((d) => !byPath.has(d.path)).map((d) => d.path);
-    if (preHref && !byPath.has(preHref as PublicPath) && compactNow.some(path => path === preHref)) {
-      const nav = document.getElementById(`${id}-destinations`);
-      const compactLink = nav?.querySelector<HTMLAnchorElement>(`a[href="${preHref}"]`);
-      if (compactLink && nav && !nav.hidden) {
-        compactLink.hidden = false; // cocok render reaktif yang akan segera menjalani
-        compactLink.focus({ preventScroll: true });
+    if (preCompactHref && showSatellites && byPath.has(preCompactHref) && result.placements.length === destinations.length) {
+      const targetSpatial = links[preCompactHref];
+      if (targetSpatial && targetSpatial.isConnected && !targetSpatial.inert) {
+        targetSpatial.focus({ preventScroll: true });
       }
     }
-    // Jika ada setidaknya satu penempatan, section satelit tetap terlihat dan
-    // non-inert meski feasible penuh belum tercapai (subset); navigasi kompakt
-    // tetap bertanggung jawab atas ID yang belum diletakkan.
-    const satellitesNav = document.querySelector<HTMLElement>(".pub-satellites");
-    if (satellitesNav) {
-      // Gerak mati (off) menyembunyikan satelit sepenuhnya: semua tujuan pindah
-      // ke navigasi kompakt (empat tautan). Hanya saat gerak aktif dan ada
-      // penempatan yang section satelit tetap terlihat.
-      const show = result.placements.length > 0 && motion() !== "off";
-      satellitesNav.inert = !show;
-      satellitesNav.style.visibility = show ? "visible" : "hidden";
+    if (pendingReturnOrigin && isHome() && !signature()) {
+      queueMicrotask(restoreLandingFocus);
     }
   }
 
   function writePose() {
-    golden.style.setProperty("--orbit-dive", String(pose.dive));
-    golden.style.setProperty("--orbit-planes", String(pose.planes));
-    golden.style.setProperty("--orbit-cue", String(pose.cue));
+    setCssVar(golden, "--orbit-dive", scalar(pose.dive));
+    setCssVar(golden, "--orbit-planes", scalar(pose.planes));
+    setCssVar(golden, "--orbit-cue", scalar(pose.cue));
   }
 
   function stop(path: PublicPath) {
     travel = undefined; pose = rest(path);
     setSignature(undefined); setStage(undefined); writePose();
+    if (path === "/") {
+      queueMicrotask(restoreLandingFocus);
+    }
   }
 
   function clearSync() {
@@ -639,30 +753,45 @@ export default function PublicExperience(props: { path: string; navigate: (path:
     if (syncLayer) syncLayer.innerHTML = "";
   }
 
-  function captureSyncPending() {
+  function cancelSyncPending() {
+    if (syncRaf) { cancelAnimationFrame(syncRaf); syncRaf = 0; }
+    setSyncPending(undefined);
+    clearSync();
+  }
+
+  function captureSyncPending(token: number) {
     const byPath = new Map(nodes.map((node) => [node.path, node]));
     const pairs: { path: PublicPath; from: [number, number]; radius: number }[] = [];
     for (const d of destinations.slice(0, 4)) {
       const node = byPath.get(d.path);
       if (node) pairs.push({ path: d.path, from: [node.x, node.y] as [number, number], radius: node.radius });
     }
-    // Four projected bodies, four role anchors, fixed identity: never swap.
-    // Capture each actually painted body's projected center + radius (same
-    // frame geometry both renderers project) so dots are body-sized silhouettes,
-    // not generic dots. Color stays the shared gold (no palette recolors).
-    setSyncPending(pairs.length === 4 ? { pairs } : undefined);
+    setSyncPending(pairs.length === 4 ? { token, pairs } : undefined);
   }
 
   function startSync() {
+    syncRaf = 0;
     const pending = syncPending();
-    if (!pending || route() !== "/ekosistem") return;
+    setSyncPending(undefined);
+    if (
+      !pending ||
+      pending.token !== journeyToken ||
+      route() !== "/ekosistem" ||
+      motion() === "off" ||
+      reduced() ||
+      tier() === "static" ||
+      !visible()
+    ) {
+      clearSync();
+      return;
+    }
     const root = golden;
     if (!root) return;
     clearSync();
     let layer = syncLayer;
     if (!layer) {
       layer = document.createElement("div");
-      layer.className = "pub-sync-layer";
+      layer.className = cx("pub-sync-layer", pubSyncLayer);
       root.appendChild(layer);
       syncLayer = layer;
     }
@@ -680,13 +809,12 @@ export default function PublicExperience(props: { path: string; navigate: (path:
       const tx = r.left - grect.left + r.width / 2 - half;
       const ty = r.top - grect.top + r.height / 2 - half;
       const dot = document.createElement("div");
-      dot.className = "pub-sync-dot";
+      dot.className = cx("pub-sync-dot", pubSyncDot);
       dot.setAttribute("aria-hidden", "true");
       dot.dataset.satellite = destinations.find((d) => d.path === path)!.number;
-      dot.style.width = size + "px";
-      dot.style.height = size + "px";
-      dot.style.left = sx + "px";
-      dot.style.top = sy + "px";
+      setCssVar(dot, "--orbit-sync-size", px(size));
+      setCssVar(dot, "--orbit-sync-x", px(sx));
+      setCssVar(dot, "--orbit-sync-y", px(sy));
       layer.appendChild(dot);
       const anim = dot.animate([
         { left: sx + "px", top: sy + "px", opacity: 0.2 },
@@ -707,10 +835,13 @@ export default function PublicExperience(props: { path: string; navigate: (path:
   }
 
   function commit(to: PublicPath) {
-    clearSync();
-    if (route() === to) return;
+    cancelSyncPending();
+    if (route() === to && !isUnknown()) return;
+    journeyToken += 1;
     expected = to;
-    if (to === "/ekosistem" && motion() !== "off" && tier() !== "static") captureSyncPending();
+    if (to === "/ekosistem" && motion() !== "off" && !reduced() && tier() !== "static") {
+      captureSyncPending(journeyToken);
+    }
     props.navigate(to);
   }
 
@@ -730,30 +861,51 @@ export default function PublicExperience(props: { path: string; navigate: (path:
   function paint(now: number) {
     raf = 0;
     if (!visible() || !width || !height) { last = 0; return; }
-    const delta = last ? Math.min(100, now - last) : 0;
+    const active = travel;
+    const fixedPhase = evidence?.phase;
+    const settledDest = !isHome() && !active && !Number.isFinite(fixedPhase) && !Number.isFinite(evidence?.time);
+    if (settledDest && !forcePaint && lastDestPaintAt && (now - lastDestPaintAt) < 33) {
+      // Destination overlay (~30 fps settled budget, OPT-04) without losing orbital wall-clock speed.
+      requestPaint();
+      return;
+    }
+    forcePaint = false;
+    if (settledDest) lastDestPaintAt = now;
+    const rawDelta = last ? Math.max(0, now - last) : 0;
+    const delta = Math.min(100, rawDelta);
     last = now;
     const moving = !paused() && tier() !== "static" && (motion() === "full" || motion() === "compact");
-    const active = travel;
     const orbit = moving && !active;
-    const fixedPhase = evidence?.phase;
     if (active) step(active, delta);
-    const selected = active?.anchor ?? (route() === "/" ? locked() : route());
-    phase = Number.isFinite(fixedPhase) ? Math.max(0, fixedPhase!) : Math.max(0, (pausedAt ?? now) - orbitEpoch - pausedDuration);
+    const selected = active?.anchor ?? (isHome() ? locked() : route());
+    if (orbit && !Number.isFinite(fixedPhase)) {
+      orbitPhase += delta;
+    }
+    phase = Number.isFinite(fixedPhase) ? Math.max(0, fixedPhase!) : orbitPhase;
     const steering = canSteer() && !Number.isFinite(fixedPhase);
-    if (!active && route() === "/") {
+    if (!active && isHome()) {
       const inertia = delta ? 1 - Math.exp(-delta / 100) : 1;
       look = steering ? [mix(look[0], aim[0], inertia), mix(look[1], aim[1], inertia)] : look;
     }
     const progress = active ? active.time / active.duration : 1;
-    // Travel veil progress keyed to CSS (edge-to-edge diagonal polygon in
-    // public.css); drives retire/reveal of outgoing/incoming groups in the
-    // same timeline. Commit happens while covered (t=.50), not after t=1.
-    if (active) { golden.setAttribute("data-travel", ""); golden.style.setProperty("--orbit-travel", String(progress)); }
-    else { golden.removeAttribute("data-travel"); golden.style.removeProperty("--orbit-travel"); }
+    // Travel veil progress keyed to CSS (edge-to-edge diagonal polygon);
+    // drives retire/reveal of outgoing/incoming groups in the same timeline.
+    if (active) {
+      if (!wasTravelActive) {
+        golden.setAttribute("data-travel", "");
+        wasTravelActive = true;
+      }
+      setCssVar(golden, "--orbit-travel", scalar(progress));
+    } else if (wasTravelActive) {
+      wasTravelActive = false;
+      golden.removeAttribute("data-travel");
+      clearCssVar(golden, "--orbit-travel");
+    }
     const currentStage = route() === "/cara-kerja" ? stageLayer() : undefined;
+    const sceneMoving = (tier() !== "static" && motion() !== "off") && (moving || Boolean(active));
     const frame: SceneFrame = {
-      elapsed: motion() === "off" || motion() === "minimal" ? 0 : phase,
-      aim: look, zoom: zoom(), dive: pose.dive, motion: tier() !== "static" && motion() !== "off" || pose.dive > 0,
+      elapsed: phase,
+      aim: look, zoom: zoom(), dive: pose.dive, motion: sceneMoving,
       ...(currentStage !== undefined ? { stageLayer: currentStage } : {}),
       ...(active?.fromPose ? { fromPose: active.fromPose, poseBlend: progress * progress * (3 - 2 * progress) } : {}),
       ...(selected ? { selected } : {}),
@@ -767,7 +919,7 @@ export default function PublicExperience(props: { path: string; navigate: (path:
     }
     // Langit dekoratif bergerak halus mengikuti fase waktu orbit; label fenomena
     // jauh hanya muncul tipis saat kursor hover di luar zona satelit utama ORBIT.
-    const skyHover = route() === "/" && !signature() && !active && !selected && !dragStart ? pointerPos : undefined;
+    const skyHover = isHome() && !signature() && !active && !selected && !drag ? pointerPos : undefined;
     if (skyCtx) renderSky(skyCtx, width, height, look, zoom(), frame.elapsed, skyHover);
     ambience.sync({
       phase: frame.elapsed,
@@ -782,7 +934,14 @@ export default function PublicExperience(props: { path: string; navigate: (path:
     // (object transforms) next to the frame pose. Gated by MODE=evidence; no
     // production impact.
     if (evidence) evidence.nodes = nodes;
-    writePose(); placeLabels(selected); updatePickRing(selected);
+    writePose();
+    if (route() === "/") {
+      const geom = getLayoutGeometry();
+      placeLabels(selected, geom.ox, geom.oy, geom.uiExclusions);
+      updatePickRing(selected, geom.ox, geom.oy);
+    } else {
+      updatePickRing(selected, 0, 0);
+    }
     if (!evidence && (orbit || active) && delta) measure(delta, performance.now() - start);
     else if (!orbit && !active) poor = measured = poorWindows = 0;
     if ((travel && !Number.isFinite(evidence?.time)) || (orbit && !Number.isFinite(fixedPhase)) || (active && !travel)) requestPaint();
@@ -795,27 +954,47 @@ export default function PublicExperience(props: { path: string; navigate: (path:
     ambience.unlock();
     ambience.cueTravel(to, panForPath(to));
     displayPanel.hidePopover();
+    const unknownSource = isUnknown();
     const from = route();
-    if (travel?.to === to || (!travel && from === to)) return;
-    if (!travel && from === "/" && to !== "/") origin = intent === "satellite" && document.activeElement === links[to] ? to : undefined;
+    if (!unknownSource && (travel?.to === to || (!travel && from === to))) return;
+    if (unknownSource) {
+      stop(to);
+      commit(to);
+      requestPaint();
+      return;
+    }
+    if (!travel && from === "/" && to !== "/") {
+      origin = intent === "satellite" || intent === "compact" ? to : undefined;
+      pendingReturnOrigin = undefined;
+    } else if (to === "/" && from !== "/") {
+      pendingReturnOrigin = origin;
+      origin = undefined;
+    }
     if (motion() !== "off" && !paused() && tier() !== "static" && visible()) {
       const anchor = to === "/" ? travel?.anchor ?? from : to;
-      const duration = to === '/' ? 750 : durationFor(to, intent, motion());
+      const duration = durationFor(to, intent, motion());
       const fromPose = spatial?.pose() ?? projector.pose();
       travel = { to, anchor, duration, time: 0, from: pose, ...(fromPose ? { fromPose } : {}), committed: false };
       last = 0;
-      if (document.activeElement?.closest(".pub-satellites")) focusCompact();
+      if (document.activeElement?.closest(".pub-satellites")) main?.focus({ preventScroll: true });
       setSignature({ to, anchor, duration }); setStage(stageFor(to, 0));
       resize();
       requestPaint();
     } else { stop(to); commit(to); requestPaint(); }
   }
 
-  // Zoom eksplorasi manual pada landing; tidak memaksa orbit melanjutkan.
+  // Zoom eksplorasi manual terbatas agar komposisi tetap terorientasi (PUB-13).
   function zoomTo(next: number) {
-    if (route() !== "/" || signature() || travel || tier() === "static") return;
-    const clamped = clamp(next, 0.25, 4);
+    if (!isHome() || signature() || travel || tier() === "static") return;
+    const clamped = clamp(next, 0.65, 1.85);
     if (clamped !== zoom()) { setZoom(clamped); requestPaint(); }
+  }
+
+  function resetView() {
+    if (!isHome() || signature() || travel) return;
+    aim = [0, 0];
+    setZoom(1);
+    requestPaint();
   }
 
   function pick(event: MouseEvent): PublicPath | undefined {
@@ -827,76 +1006,118 @@ export default function PublicExperience(props: { path: string; navigate: (path:
   createEffect(() => true, () => {
     const reducedChange = () => setReduced(media.matches);
     const visibilityChange = () => {
-      last = 0;
+      const now = performance.now();
       const shown = !document.hidden;
+      if (!shown) {
+        hiddenAt ??= now;
+      } else if (hiddenAt !== undefined) {
+        hiddenAt = undefined;
+      }
+      last = 0;
       setVisible(shown);
       ambience.setVisible(shown);
     };
-    const unlockAmbience = () => {
+    const unlockOnPointer = () => {
       if (prefs().audio.enabled && !ambience.isRunning()) ambience.unlock();
     };
-    window.addEventListener("pointerdown", unlockAmbience, { passive: true });
-    window.addEventListener("keydown", unlockAmbience, { passive: true });
+    const unlockOnKey = (event: KeyboardEvent) => {
+      if (event.key === "Tab" || event.key === "Escape" || event.key === "Shift" || event.key === "Control" || event.key === "Alt" || event.key === "Meta") return;
+      if (prefs().audio.enabled && !ambience.isRunning()) ambience.unlock();
+    };
+    window.addEventListener("pointerdown", unlockOnPointer, { passive: true });
+    window.addEventListener("keydown", unlockOnKey, { passive: true });
     const zoomKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || route() !== '/' || signature() || (event.target as Element | null)?.closest('input, select, textarea, button, [contenteditable], [popover]')) return;
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !isHome() || signature() || tier() === "static" || (event.target as Element | null)?.closest('input, select, textarea, button, [contenteditable], [popover]')) return;
+      if (event.key === "0") {
+        event.preventDefault();
+        resetView();
+        return;
+      }
       if (!['+', '=', '-'].includes(event.key)) return;
       event.preventDefault();
       zoomTo(zoom() * (event.key === '-' ? 1 / 1.2 : 1.2));
     };
     window.addEventListener('keydown', zoomKey);
-    const historyChange = () => { expected = undefined; stop(route()); requestPaint(); };
-    const observer = new ResizeObserver(resize);
+    const historyChange = () => { expected = undefined; stop(route()); geometryDirty = true; forcePaint = true; requestPaint(); };
+    const observer = new ResizeObserver(scheduleResize);
     observer.observe(field); resize();
     media.addEventListener("change", reducedChange);
     document.addEventListener("visibilitychange", visibilityChange);
     window.addEventListener("popstate", historyChange);
-    void document.fonts.ready.then(() => { if (field.isConnected) resize(); });
-    if (evidence) evidence.sample = (time) => { evidence.time = Number.isFinite(time) ? Math.max(0, time) : 0; requestPaint(); };
+    void document.fonts.ready.then(() => { if (field.isConnected) { sizes.clear(); geometryDirty = true; resize(); } });
+    if (evidence) evidence.sample = (time) => { evidence.time = Number.isFinite(time) ? Math.max(0, time) : 0; forcePaint = true; requestPaint(); };
     return () => {
       observer.disconnect(); media.removeEventListener("change", reducedChange);
+      if (resizeRaf) { cancelAnimationFrame(resizeRaf); resizeRaf = 0; }
       document.removeEventListener("visibilitychange", visibilityChange);
-      window.removeEventListener("pointerdown", unlockAmbience);
-      window.removeEventListener("keydown", unlockAmbience);
+      window.removeEventListener("pointerdown", unlockOnPointer);
+      window.removeEventListener("keydown", unlockOnKey);
       window.removeEventListener('keydown', zoomKey);
       window.removeEventListener("popstate", historyChange);
       if (evidence) delete evidence.sample;
     };
   });
-  createEffect(() => prefs().renderer, configure);
+  createEffect(() => prefs().renderer, (requested) => configure(requested));
   createEffect(locked, (target) => {
-    if (target && route() === "/" && !signature()) {
+    if (target && isHome() && !signature()) {
       ambience.cueHover(target, panForPath(target));
     }
   });
   createEffect(() => [motion(), tier(), visible(), locked()] as const, ([mode, renderer, shown]) => {
+    syncStaticClock(mode === "static" || renderer === "static");
+    if (mode === "off" || renderer === "static" || !shown) {
+      cancelSyncPending();
+    }
     if (!shown) { cancelAnimationFrame(raf); raf = last = 0; return; }
     if (travel && (mode === "off" || mode === "static" || renderer === "static")) { const to = travel.to; stop(to); commit(to); }
     requestPaint();
   });
-  createEffect(route, (to) => {
+  createEffect(() => canSteer(), (steerable) => {
+    if (!steerable) { drag = null; suppressClickPointerId = undefined; }
+  });
+  createEffect(() => [route(), isUnknown()] as const, ([to, unknown]) => {
+    geometryDirty = true;
+    forcePaint = true;
+    drag = null;
+    suppressClickPointerId = undefined;
+    pointerPos = undefined;
     displayPanel?.hidePopover();
     if (expected !== to || travel?.to !== to) stop(to);
     expected = undefined;
-    document.title = `${destinations.find((target) => target.path === to)?.label ?? "Penjadwalan akademik"} | ORBIT`;
+    document.title = unknown
+      ? "Halaman tidak ditemukan | ORBIT"
+      : `${destinations.find((target) => target.path === to)?.label ?? "Penjadwalan akademik"} | ORBIT`;
     resize();
     const prev = previousRoute;
     previousRoute = to;
     if (!prev || prev === to) return;
+    if (to !== "/ekosistem") cancelSyncPending();
     setHover(undefined); setFocus(undefined); setStageLayer(undefined);
     window.scrollTo(0, 0);
-    let anchor: HTMLElement | undefined;
-    if (to === "/") {
-      anchor = spatialNav() && origin && links[origin]?.isConnected ? links[origin] : undefined;
-      origin = undefined;
-      if (!anchor) { focusCompact(); return; }
+    if (to === "/" && !unknown) {
+      if (!signature()) {
+        if (motion() === "off") {
+          pendingReturnOrigin = origin ?? pendingReturnOrigin;
+          origin = undefined;
+          focusCompact(pendingReturnOrigin);
+          pendingReturnOrigin = undefined;
+        } else {
+          pendingReturnOrigin = origin ?? pendingReturnOrigin;
+          origin = undefined;
+          requestPaint();
+        }
+      }
+      return;
     }
-    (anchor ?? main.querySelector<HTMLElement>("h1"))?.focus({ preventScroll: true });
+    origin = undefined;
+    main.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
   });
   createEffect(() => route(), (to) => {
     if (to !== "/ekosistem") return;
-    requestAnimationFrame(() => startSync());
+    if (syncRaf) cancelAnimationFrame(syncRaf);
+    syncRaf = requestAnimationFrame(() => startSync());
   });
-  onCleanup(() => { cancelAnimationFrame(raf); raf = last = 0; clearSync(); ambience.dispose(); spatial?.dispose(); });
+  onCleanup(() => { disposed = true; configureToken++; cancelAnimationFrame(raf); raf = last = 0; cancelSyncPending(); ambience.dispose(); spatial?.dispose(); });
 
   // Reload: re-apply persisted static freeze (reuse handleMotionChange pause
   // clock at the last-displayed phase, no zero reset) and validate the
@@ -919,16 +1140,19 @@ export default function PublicExperience(props: { path: string; navigate: (path:
 
   // Compact fallback di luar panel: target yang belum terpasang spasial
   // (atau seluruh 4 tujuan saat gerak mati/minimal tanpa posisi spasial).
-  const missingTargets = createMemo(() => destinations.filter((d) => !placedPaths().includes(d.path)));
-  const showCompactFallback = createMemo(() => route() === "/" && !signature() && (motion() === "off" || (placedPaths().length > 0 && missingTargets().length > 0) || tier() === "static" && missingTargets().length > 0));
-  const compactTargets = createMemo(() => motion() === "off" ? destinations : missingTargets());
+  const showCompactFallback = () => navState().showCompactFallback;
+  const compactTargets = () => navState().compactTargets;
+  createEffect(() => [showCompactFallback(), compactTargets().length] as const, () => {
+    geometryDirty = true;
+    forcePaint = true;
+  });
 
   return (
-    <div class="pub" data-golden={route() === "/" ? "orbit" : route() === about ? "about" : undefined} data-renderer={tier()} data-motion={motion()} data-visible={String(visible())}>
-      <a class="pub-skip" href={`#${id}-main`} onClick={(event) => { event.preventDefault(); main.focus(); }}>Lewati ke konten</a>
+    <div class={cx("pub", pubRoot)} data-golden={route() === "/" ? "orbit" : route() === about ? "about" : undefined} data-renderer={tier()} data-motion={motion()} data-visible={String(visible())}>
+      <a class={pubSkip} href={`#${id}-main`} onClick={(event) => { event.preventDefault(); main.focus(); }}>Lewati ke konten</a>
       <button
         ref={audioButton}
-        class="pub-audio-trigger"
+        class={cx("pub-audio-trigger", pubAudioTrigger)}
         type="button"
         aria-pressed={prefs().audio.enabled ? "true" : "false"}
         aria-label={prefs().audio.enabled ? "Bisukan ambience ruang angkasa" : "Aktifkan ambience ruang angkasa"}
@@ -937,23 +1161,23 @@ export default function PublicExperience(props: { path: string; navigate: (path:
       >
         <AudioMorphIcon active={prefs().audio.enabled} instant={motion() === "off"} />
       </button>
-      <button ref={menuButton} class="pub-mode-trigger" type="button" popovertarget={`${id}-mode`} aria-label="Preferensi gerak" title="Preferensi gerak"><span class="pub-orbit-spin" style={{ transform: `rotate(${orbitDeg()}deg)` }}><Orbit width={23} height={23} aria-hidden="true" /></span></button>
+      <button ref={menuButton} class={cx("pub-mode-trigger", pubModeTrigger)} type="button" popovertarget={`${id}-mode`} aria-label="Preferensi gerak" title="Preferensi gerak"><span class={pubOrbitSpin} style={cssVars({ "--orbit-spin-deg": deg(orbitDeg()) })}><Orbit width={23} height={23} aria-hidden="true" /></span></button>
       <div
         ref={displayPanel}
-        class="pub-mode-panel"
+        class={cx("pub-mode-panel", pubModePanel)}
         popover="auto"
         id={`${id}-mode`}
         onToggle={(event) => {
           const nextOpen = (event as unknown as ToggleEvent).newState === "open";
           if (nextOpen !== panelOpen()) {
             setPanelOpen(nextOpen);
-            setOrbitDeg((deg) => deg + 180);
+            setOrbitDeg((d) => d + 180);
           }
           requestPaint();
         }}
       >
           <strong>Preferensi gerak</strong>
-          <div class="pub-mode-motion">
+          <div class={pubModeMotion}>
             <select id={`${id}-motion`} value={motion()} disabled={reduced()} aria-label="Preferensi gerak" onChange={(event) => handleMotionChange(event.currentTarget.value as Motion)}>
               <option value="full">Penuh</option>
               <option value="compact">Ringkas</option>
@@ -966,7 +1190,7 @@ export default function PublicExperience(props: { path: string; navigate: (path:
           <Show when={motion() === "static" && !reduced()}><p>Visual statis menghentikan seluruh gerak orbit di posisi terakhir.</p></Show>
 
           <strong>Kualitas visual</strong>
-          <div class="pub-mode-motion">
+          <div class={pubModeMotion}>
             <select id={`${id}-renderer`} value={prefs().rendererPref} aria-label="Visual orbit" onChange={(event) => handleRendererChange(event.currentTarget.value as RendererPreference)}>
               <option value="auto">Otomatis (Perangkat)</option>
               <option value="3d">3D Penuh</option>
@@ -975,10 +1199,17 @@ export default function PublicExperience(props: { path: string; navigate: (path:
               <option value="static">Statis</option>
             </select>
           </div>
+          <p class={pubModeNote} role="status" data-renderer-status={tier()}>{rendererStatusSummary(requestedTier(), tier(), fallbackReason())}</p>
+          <Show when={tier() !== requestedTier()}>
+            <button type="button" class={pubModeRetry} onClick={() => configure(requestedTier(), true)}>Coba mode pilihan</button>
+          </Show>
 
           <strong>Ambience</strong>
-          <div class="pub-mode-audio">
-            <label class="pub-mode-toggle">
+          <div class={pubModeAudio}>
+            <Show when={!ambience.isAvailable()}>
+              <p class={pubModeNote} role="status">Audio Web tidak tersedia pada peramban ini.</p>
+            </Show>
+            <label class={pubModeCheckRow}>
               <input
                 type="checkbox"
                 checked={prefs().audio.enabled}
@@ -986,22 +1217,22 @@ export default function PublicExperience(props: { path: string; navigate: (path:
               />
               <span>Aktifkan audio</span>
             </label>
-            <label class="pub-mode-slider">
+            <label class={pubModeSlider}>
               <span>Volume ({Math.round(prefs().audio.volume * 100)}%)</span>
               <input
                 type="range"
                 min="0"
                 max="100"
                 value={Math.round(prefs().audio.volume * 100)}
-                style={{ "--vol": `${Math.round(prefs().audio.volume * 100)}%` } as JSX.CSSProperties}
+                style={cssVars({ "--vol": percent(Math.round(prefs().audio.volume * 100)) })}
                 aria-label="Volume ambience"
                 onInput={(event) => updateAudio({ volume: Number(event.currentTarget.value) / 100 })}
               />
             </label>
-            <div class="pub-mode-sublabel">Lapisan suara</div>
-            <div class="pub-mode-layers">
+            <div class={pubModeSublabel}>Lapisan suara</div>
+            <div class={pubModeLayers}>
               {AMBIENCE_LAYER_LABELS.map(({ key, label }) => (
-                <label class="pub-mode-layer">
+                <label class={pubModeCheckRow}>
                   <input
                     type="checkbox"
                     checked={prefs().audio.layers[key]}
@@ -1015,7 +1246,7 @@ export default function PublicExperience(props: { path: string; navigate: (path:
       </div>
       <main ref={main} id={`${id}-main`} tabindex={-1}>
         <Show when={showCompactFallback()}>
-          <nav id={`${id}-destinations`} class="pub-compact" tabindex={-1} aria-label="Navigasi utama" onFocusOut={() => requestPaint()}>
+          <nav ref={compactNav} id={`${id}-destinations`} class={cx("pub-compact", pubCompact)} tabindex={-1} aria-label="Navigasi utama" onFocusOut={() => requestPaint()}>
             {compactTargets().map((target) => <a href={target.path} onClick={(event) => activate(event, target.path, "compact")} aria-current={route() === target.path ? "page" : undefined}>
               <span aria-hidden="true">{target.number}</span>{target.label}
             </a>)}
@@ -1023,88 +1254,118 @@ export default function PublicExperience(props: { path: string; navigate: (path:
         </Show>
         <div
           ref={golden}
-          class="pub-golden"
+          class={cx("pub-golden", pubGolden)}
           data-signature={signature()?.to}
           data-travel-anchor={destinations.find((d) => d.path === signature()?.anchor)?.number}
           data-travel-dir={signature() ? (signature()!.to === "/" ? "out" : "in") : undefined}
           data-duration={signature()?.duration}
           data-stage={stage()}
         >
-          <div ref={field} class="pub-field" aria-hidden="true" onPointerDown={(event) => {
+          <div ref={field} class={cx("pub-field", pubField)} aria-hidden="true" onPointerDown={(event) => {
+            suppressClickPointerId = undefined;
             if (!event.isPrimary || event.button !== 0 || !canSteer()) return;
-            dragPointer = event.pointerId;
             const rect = field.getBoundingClientRect();
-            dragStart = [event.clientX - rect.left, event.clientY - rect.top];
-            dragStartAim = aim;
-            dragged = false;
-            suppressClick = false;
+            drag = {
+              pointerId: event.pointerId,
+              startX: event.clientX - rect.left,
+              startY: event.clientY - rect.top,
+              startAim: aim,
+              moved: false,
+            };
             field.setPointerCapture(event.pointerId);
             requestPaint();
           }} onPointerMove={(event) => {
-            if (route() !== "/" || travel || (dragPointer !== undefined && event.pointerId !== dragPointer)) return;
+            if (!isHome() || travel || (drag && event.pointerId !== drag.pointerId)) return;
             const rect = field.getBoundingClientRect();
             const px = event.clientX - rect.left;
             const py = event.clientY - rect.top;
-            pointerPos = !dragStart && event.pointerType === "mouse" ? { x: px, y: py } : undefined;
-            const hit = !dragStart && event.pointerType === "mouse" ? pick(event) : undefined;
-            field.classList.toggle("pub-field-pick", !!hit); setHover(hit);
-            if (dragStart) {
-              const dx = (px - dragStart[0]) / width;
-              const dy = (py - dragStart[1]) / height;
-              if (!dragged && Math.hypot(dx * width, dy * height) > DRAG_THRESHOLD) dragged = true;
-              if (!dragged) return;
-              aim = [clamp(dragStartAim[0] + dx * 1.6, -DRAG_LIMIT[0], DRAG_LIMIT[0]), clamp(dragStartAim[1] + dy * 1.2, -DRAG_LIMIT[1], DRAG_LIMIT[1])];
+            pointerPos = !drag && event.pointerType === "mouse" ? { x: px, y: py } : undefined;
+            const hit = !drag && event.pointerType === "mouse" ? pick(event) : undefined;
+            field.classList.toggle("pub-field-pick", !!hit);
+            field.classList.toggle(pubFieldPick, !!hit);
+            setHover(hit);
+            if (drag) {
+              const dx = (px - drag.startX) / width;
+              const dy = (py - drag.startY) / height;
+              if (!drag.moved && Math.hypot(dx * width, dy * height) > DRAG_THRESHOLD) drag.moved = true;
+              if (!drag.moved) return;
+              aim = [clamp(drag.startAim[0] + dx * 1.6, -DRAG_LIMIT[0], DRAG_LIMIT[0]), clamp(drag.startAim[1] + dy * 1.2, -DRAG_LIMIT[1], DRAG_LIMIT[1])];
               requestPaint();
               return;
             }
             requestPaint();
           }} onPointerUp={(event) => {
-            if (event.pointerId !== dragPointer) return;
-            if (dragStart && dragged) suppressClick = true;
-            dragStart = null;
-            dragPointer = undefined;
+            if (!drag || event.pointerId !== drag.pointerId) return;
+            if (drag.moved) suppressClickPointerId = event.pointerId;
+            drag = null;
             try { field.releasePointerCapture(event.pointerId); } catch { /* pointer may already be released. */ }
             requestPaint();
-          }} onPointerCancel={() => { dragStart = null; dragPointer = undefined; pointerPos = undefined; suppressClick = true; }}
-          onPointerLeave={() => { pointerPos = undefined; setHover(undefined); requestPaint(); }} onWheel={(event) => {
+          }} onPointerCancel={(event) => {
+            if (drag && event.pointerId === drag.pointerId) {
+              if (drag.moved) suppressClickPointerId = event.pointerId;
+              drag = null;
+            }
+            pointerPos = undefined;
+            requestPaint();
+          }} onLostPointerCapture={(event) => {
+            if (drag && event.pointerId === drag.pointerId) {
+              if (drag.moved) suppressClickPointerId = event.pointerId;
+              drag = null;
+            }
+            requestPaint();
+          }} onPointerLeave={() => { pointerPos = undefined; setHover(undefined); requestPaint(); }} onWheel={(event) => {
             if (event.ctrlKey || event.metaKey) return;
-            if (route() !== "/" || signature() || travel || tier() === "static") return;
+            if (!isHome() || signature() || travel || tier() === "static") return;
+            const unitScale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
+            const dy = event.deltaY * unitScale;
+            if (!Number.isFinite(dy) || dy === 0) return;
             event.preventDefault();
-            zoomTo(zoom() * Math.exp(-event.deltaY * 0.002));
+            zoomTo(zoom() * Math.exp(-dy * 0.002));
           }} onClick={(event) => {
-            if (suppressClick) { suppressClick = false; return; }
-            const hit = route() === "/" ? pick(event) : undefined;
+            if (suppressClickPointerId !== undefined) { suppressClickPointerId = undefined; return; }
+            const hit = isHome() ? pick(event) : undefined;
             if (hit) activate(event, hit, "satellite");
           }}>
-            <canvas ref={sky} class="pub-sky-canvas" aria-hidden="true" />
+            <canvas ref={sky} class={cx("pub-sky-canvas", pubSkyCanvas)} aria-hidden="true" />
             <Starfield />
-            <canvas ref={canvas} class="pub-space-canvas" hidden={tier() !== "3d" && tier() !== "simple"} />
-            <canvas ref={flat} class="pub-space-canvas" hidden={tier() === "3d" || tier() === "simple"} />
+            <canvas ref={canvas} class={cx("pub-space-canvas", pubSpaceCanvas)} hidden={tier() !== "3d" && tier() !== "simple"} />
+            <canvas ref={flat} class={cx("pub-space-canvas", pubSpaceCanvas)} hidden={tier() === "3d" || tier() === "simple"} />
           </div>
-          <Show when={route() === "/"}>
-            <section class="pub-landing" aria-label="Peta orbit">
+          <Show when={isHome()}>
+            <section class={cx("pub-landing", pubLanding)} aria-label="Peta orbit empat tujuan ORBIT">
+              <h1 class={pubSrOnly} tabindex={-1}>Penjadwalan akademik</h1>
+              <p class={pubSrOnly}>ORBIT menyatukan penyusunan jadwal, peninjauan, dan perubahan kelas. Pilih salah satu dari empat tujuan pada peta orbit.</p>
               <svg
                 ref={leadersSvg}
-                class="pub-leaders"
+                class={cx("pub-leaders", pubLeaders)}
                 visibility={(spatialNav() || Boolean(signature() && travel?.to !== "/")) && motion() !== "off" ? "visible" : "hidden"}
                 aria-hidden="true"
               >
                 {destinations.map(({ path, number }) => <path ref={(node) => { traces[path] = node; }} data-satellite={number} data-locked={locked() === path || signature()?.to === path ? "true" : undefined} />)}
-                <circle ref={ring} class="pub-pick-ring" visibility="hidden" />
+                <circle ref={ring} class={cx("pub-pick-ring", pubPickRing)} visibility="hidden" />
               </svg>
-              <nav class="pub-satellites" inert={!spatialNav()} style={{ visibility: spatialNav() ? "visible" : "hidden" }} aria-label="Jelajahi empat satelit">
-                {destinations.map((target) => <a ref={(link) => { links[target.path] = link; }} class="pub-satellite" href={target.path} data-satellite={target.number}
+              <nav ref={satellitesNav} class={cx("pub-satellites", pubSatellites)} inert={!spatialNav()} style={{ visibility: spatialNav() ? "visible" : "hidden" }} aria-label="Jelajahi empat satelit">
+                {destinations.map((target) => <a ref={(link) => { links[target.path] = link; }} class={cx("pub-satellite", pubSatellite)} href={target.path} data-satellite={target.number}
                   data-locked={locked() === target.path || signature()?.to === target.path ? "true" : undefined}
                   onPointerEnter={(event) => { if (event.pointerType !== "touch") { pointerPos = undefined; setHover(target.path); } }} onPointerLeave={() => setHover(undefined)}
                   onFocus={() => setFocus(target.path)} onBlur={() => setFocus(undefined)} onClick={(event) => activate(event, target.path, "satellite")}>
-                  <span class="pub-satellite-symbol"><SatelliteMark number={target.number} /></span>
+                  <span class={pubSatelliteSymbol}><SatelliteMark number={target.number} /></span>
                   <span><small aria-hidden="true">{target.number} / {target.cue}</small><strong>{target.label}</strong></span>
                 </a>)}
               </nav>
             </section>
           </Show>
+          <Show when={isUnknown()}>
+            <section class={pubNotFound} aria-label="Halaman tidak ditemukan">
+              <h1 tabindex={-1}>Halaman tidak ditemukan</h1>
+              <p>Jalur <code>{props.path}</code> tidak dikenal. Pilih salah satu dari empat tujuan utama ORBIT.</p>
+              <nav class={pubRouteLinks} aria-label="Kembali ke orbit">
+                <a class={cx("pub-inline", pubInline)} href="/" onClick={(event) => activate(event, "/", "context")}>Kembali ke orbit</a>
+              </nav>
+            </section>
+          </Show>
           <Show when={current()} keyed>{(target) => <PublicContent target={target} activate={activate} chooser={() => props.children} stageLayer={stageLayer()} onStageLayer={(layer) => { setStageLayer(layer); requestPaint(); }} />}</Show>
-          <div class="pub-atmosphere" aria-hidden="true"><i /><i /><i /></div>
+          <div class={cx("pub-atmosphere", pubAtmosphere)} aria-hidden="true"><i /><i /><i /></div>
         </div>
       </main>
     </div>

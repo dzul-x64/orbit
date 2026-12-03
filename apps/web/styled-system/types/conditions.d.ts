@@ -126,7 +126,7 @@ export interface Conditions {
 	"_placeholder": string
 	/** `&:is(:placeholder-shown, [data-placeholder-shown])` */
 	"_placeholderShown": string
-	/** `&:is([aria-pressed=true], [data-pressed])` */
+	/** `&[aria-pressed="true"]` */
 	"_pressed": string
 	/** `&:is([aria-selected=true], [data-selected])` */
 	"_selected": string
@@ -154,7 +154,7 @@ export interface Conditions {
 	"_hidden": string
 	/** `&:is([aria-current=true], [data-current])` */
 	"_current": string
-	/** `&[aria-current=page]` */
+	/** `&[aria-current="page"]` */
 	"_currentPage": string
 	/** `&[aria-current=step]` */
 	"_currentStep": string
@@ -212,6 +212,44 @@ export interface Conditions {
 	"_icon": string
 	/** `@starting-style` */
 	"_starting": string
+	/** `@media (max-width: 480px)` */
+	"_publicNarrow": string
+	/** `@media (max-width: 790px)` */
+	"_publicCompact": string
+	/** `@media (min-width: 791px)` */
+	"_publicDesktop": string
+	/** `@media (max-width: 1100px) and (min-width: 791px)` */
+	"_publicTablet": string
+	/** `@media (max-width: 1100px)` */
+	"_publicWide": string
+	/** `@media (max-width: 430px)` */
+	"_workspaceNarrow": string
+	/** `@media (max-width: 700px)` */
+	"_workspaceMobile": string
+	/** `@media (max-width: 900px)` */
+	"_workspaceTablet": string
+	/** `@media (max-width: 52rem)` */
+	"_exploreCompact": string
+	/** `@media (prefers-reduced-motion: reduce)` */
+	"_reducedMotion": string
+	/** `&:popover-open` */
+	"_popoverOpen": string
+	/** `[data-motion="off"] &` */
+	"_motionOff": string
+	/** `[data-visible="false"] &` */
+	"_visibleFalse": string
+	/** `[data-golden] &` */
+	"_golden": string
+	/** `[data-golden="orbit"] &` */
+	"_goldenOrbit": string
+	/** `[data-travel] &` */
+	"_traveling": string
+	/** `:not([data-travel]) &` */
+	"_notTraveling": string
+	/** `&[data-changed="true"]` */
+	"_changed": string
+	/** `&[aria-current]` */
+	"_currentAny": string
 	/** `@media screen and (min-width: 40rem)` */
 	"sm": string
 	/** `@media screen and (min-width: 40rem) and (max-width: 47.9975rem)` */

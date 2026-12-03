@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { verdict } from "../evidence/capture-reaudit-iv.mjs";
+import { verdict } from "./reaudit-iv-verdict.mjs";
 
 // Reaudit IV completeness verdict — adverse cases (X03/X04, fail closed).
 // No browser; exercises the pure verdict function only.

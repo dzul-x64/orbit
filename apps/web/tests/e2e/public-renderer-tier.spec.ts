@@ -38,25 +38,23 @@ test("renderer tier via keyboard + context-loss retry, same document", async ({ 
   });
   await page.goto("/", { waitUntil: "load" });
 
-  const display = page.getByText("Tampilan", { exact: true });
+  const display = page.getByRole("button", { name: "Preferensi gerak", exact: true });
   const renderer = page.getByLabel("Visual orbit");
   const presentation = page.locator("[data-renderer]");
 
-  // Buka panel Tampilan sekali. Kontrol terlihat; kanvas hanya disentuh via keyboard.
+  // Buka panel Preferensi gerak sekali. Kontrol terlihat; kanvas hanya disentuh via keyboard.
   await display.click();
 
   const capture = async (label: string) => {
     try {
       const data = await page.evaluate(() => {
         const pres = document.querySelector("[data-renderer]") as HTMLElement | null;
-        const sel = document.querySelector("select") as HTMLSelectElement | null;
+        const sel = document.querySelector('select[aria-label="Visual orbit"]') as HTMLSelectElement | null;
         const el = document.querySelector("canvas.pub-space-canvas:not([hidden])") as HTMLCanvasElement | null;
         const notes: any[] = window.__orbitWebGLNotes || [];
         const canvasId = el ? (el as any).__orbitGLId : null;
         const note = canvasId ? notes.find((n: any) => n.canvasId === canvasId) : null;
-        const fallbackP = Array.from(document.querySelectorAll(".pub-display-body p")).find((p) =>
-          /Koneksi|WebGL|disederkan|Mode aktif/.test(p.textContent || ""),
-        );
+        const fallbackP = document.querySelector("[data-renderer-status]");
         return {
           requested: sel ? sel.value : null,
           actual: pres ? pres.getAttribute("data-renderer") : null,

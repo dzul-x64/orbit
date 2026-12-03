@@ -2,7 +2,26 @@ import { createEffect, For, onSettled, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { Orbit, House, Calendar, Database, Inbox, Bell, User, ArrowRight, X, ChevronLeft, ChevronRight, Check, Clock } from '@lucide/solid';
 import type { ChangeRequest, OrbitView, ScheduleEntry } from '../demo/index.ts';
-import { css } from '../../styled-system/css';
+import { css, cx } from '../../styled-system/css';
+import {
+  wsAgendaDay,
+  wsBadge,
+  wsComparison,
+  wsConfirmBody,
+  wsCourse,
+  wsCourseBody,
+  wsCourseTime,
+  wsDialogBody,
+  wsDialogHead,
+  wsEmpty,
+  wsEyebrow,
+  wsList,
+  wsMuted,
+  wsPageHead,
+  wsPanelDialog,
+  wsSquare,
+  wsSr,
+} from '../styles/workspace.styles.ts';
 
 const icons = {
   orbit: Orbit,
@@ -52,10 +71,17 @@ export const isWaiting = (ticket: ChangeRequest) => ticket.status === 'WAITING_K
 export const aria = (value: boolean) => value ? 'true' as const : 'false' as const;
 
 // Adapted prototype/ui/primitives Metric to shared workspace tokens.
-const metric = css({ borderTop: '2px solid var(--ws-gold)', bg: 'var(--ws-surface)', padding: '18px', clipPath: 'polygon(0 0,100% 0,100% 85%,94% 100%,0 100%)' });
-const metricValue = css({ fontFamily: 'display', fontSize: '38px', fontWeight: '800', color: 'var(--ws-gold)' });
+const metric = css({
+  borderTopWidth: 'accent',
+  borderTopStyle: 'solid',
+  borderTopColor: 'orbit.gold',
+  bg: 'bg.workspaceSurface',
+  padding: '4.5',
+  clipPath: 'polygon(0 0,100% 0,100% 85%,94% 100%,0 100%)',
+});
+const metricValue = css({ fontFamily: 'display', fontSize: '38px', fontWeight: '800', color: 'orbit.gold' });
 export function Metric(props: { label: string; value: number }) {
-  return <div class={metric}><p class="ws-muted">{props.label}</p><p class={metricValue}>{props.value}</p></div>;
+  return <div class={metric}><p class={wsMuted}>{props.label}</p><p class={metricValue}>{props.value}</p></div>;
 }
 
 const statusLabels: Record<string, string> = {
@@ -65,17 +91,17 @@ const statusLabels: Record<string, string> = {
 };
 
 export function Badge(props: { children: JSX.Element; tone?: 'ok' | 'warn' | 'error' | 'muted' }) {
-  return <span class="ws-badge" data-tone={props.tone ?? 'muted'}>{props.children}</span>;
+  return <span class={wsBadge({ tone: props.tone ?? 'muted' })} data-tone={props.tone ?? 'muted'}>{props.children}</span>;
 }
 
 export function Status(props: { value: string }) {
   return <Badge tone={['PUBLISHED', 'APPROVED', 'OVERRIDE_APPROVED'].includes(props.value) ? 'ok' : props.value.startsWith('WAITING') ? 'warn' : 'muted'}>
-    {statusLabels[props.value] ?? props.value} <span class="ws-sr">({props.value})</span>
+    {statusLabels[props.value] ?? props.value} <span class={wsSr}>({props.value})</span>
   </Badge>;
 }
 
 export function PageHead(props: { eyebrow: string; title: string; description: string; children?: JSX.Element }) {
-  return <header class="ws-page-head"><div><p class="ws-eyebrow">{props.eyebrow}</p><h1 id="ws-page-title" tabindex="-1">{props.title}</h1><p class="ws-lede">{props.description}</p></div>{props.children}</header>;
+  return <header class={wsPageHead}><div><p class={wsEyebrow}>{props.eyebrow}</p><h1 id="ws-page-title" tabindex="-1">{props.title}</h1><p class={wsMuted}>{props.description}</p></div>{props.children}</header>;
 }
 
 export function Panel(props: { id: string; title: string; open: boolean; close: () => void; confirm?: boolean; children: JSX.Element }) {
@@ -97,32 +123,32 @@ export function Panel(props: { id: string; title: string; open: boolean; close: 
     if (open) dialog.querySelector<HTMLElement>(`#${props.id}-title`)?.focus();
   });
   onSettled(() => () => { if (dialog.open) dialog.close(); });
-  return <dialog ref={dialog} class={`ws-dialog${props.confirm ? ' ws-confirm' : ''}`} aria-labelledby={`${props.id}-title`}
+  return <dialog ref={dialog} class={cx('ws-dialog', wsPanelDialog({ kind: props.confirm ? 'confirm' : 'drawer' }))} aria-labelledby={`${props.id}-title`}
     onCancel={event => { event.preventDefault(); props.close(); }}>
-    <div class="ws-dialog-head"><h2 id={`${props.id}-title`} tabindex="-1">{props.title}</h2><button class="ws-square" type="button" aria-label="Tutup panel" onClick={props.close}><Icon name="close" /></button></div>
-    <Show when={props.open}><div class="ws-dialog-body">{props.children}</div></Show>
+    <div class={wsDialogHead}><h2 id={`${props.id}-title`} tabindex="-1">{props.title}</h2><button class={wsSquare} type="button" aria-label="Tutup panel" onClick={props.close}><Icon name="close" /></button></div>
+    <Show when={props.open}><div class={props.confirm ? wsConfirmBody : wsDialogBody}>{props.children}</div></Show>
   </dialog>;
 }
 
 export function Course(props: { entry: ScheduleEntry; view: OrbitView; open: (entry: ScheduleEntry) => void }) {
-  return <button type="button" class="ws-course" onClick={() => props.open(props.entry)}>
-    <span class="ws-course-time">{timeRange(props.entry)} WIB</span>
-    <span><strong>{props.entry.courseName}</strong><small>{props.entry.courseCode} · {props.entry.className} · {roomLabel(props.view, props.entry.roomId)}</small></span>
+  return <button type="button" class={wsCourse} onClick={() => props.open(props.entry)}>
+    <span class={wsCourseTime}>{timeRange(props.entry)} WIB</span>
+    <span class={wsCourseBody}><strong>{props.entry.courseName}</strong><small>{props.entry.courseCode} · {props.entry.className} · {roomLabel(props.view, props.entry.roomId)}</small></span>
     <Show when={props.entry.changeId}><Badge tone="warn">Berubah</Badge></Show><Icon name="next" />
   </button>;
 }
 
 export function Agenda(props: { entries: readonly ScheduleEntry[]; view: OrbitView; open: (entry: ScheduleEntry) => void; empty?: string }) {
   const dates = () => [...new Set(ordered(props.entries).map(entry => entry.date))];
-  return <For each={dates()} fallback={<p class="ws-empty">{props.empty ?? 'Tidak ada sesi pada pilihan ini.'}</p>}>{date =>
-    <section class="ws-agenda-day"><h3>{days[(ordered(props.entries).find(entry => entry.date === date)?.weekday ?? 1) - 1]}, {dateLabel(date)}</h3>
-      <ul class="ws-list"><For each={ordered(props.entries).filter(entry => entry.date === date)}>{entry => <li><Course entry={entry} view={props.view} open={props.open} /></li>}</For></ul>
+  return <For each={dates()} fallback={<p class={wsEmpty}>{props.empty ?? 'Tidak ada sesi pada pilihan ini.'}</p>}>{date =>
+    <section class={wsAgendaDay}><h3>{days[(ordered(props.entries).find(entry => entry.date === date)?.weekday ?? 1) - 1]}, {dateLabel(date)}</h3>
+      <ul class={wsList}><For each={ordered(props.entries).filter(entry => entry.date === date)}>{entry => <li><Course entry={entry} view={props.view} open={props.open} /></li>}</For></ul>
     </section>
   }</For>;
 }
 
 export function Comparison(props: { before: ScheduleEntry; after: ScheduleEntry; view: OrbitView }) {
-  return <dl class="ws-comparison">
+  return <dl class={wsComparison}>
     <div><dt>Sebelum</dt><dd>{days[props.before.weekday - 1]}, {dateLabel(props.before.date)} · {timeRange(props.before)} WIB</dd><dd>{roomLabel(props.view, props.before.roomId)}</dd></div>
     <div><dt>Sesudah</dt><dd>{days[props.after.weekday - 1]}, {dateLabel(props.after.date)} · {timeRange(props.after)} WIB</dd><dd>{roomLabel(props.view, props.after.roomId)}</dd></div>
   </dl>;

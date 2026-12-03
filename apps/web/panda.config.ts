@@ -1,5 +1,7 @@
 // @impl:PORT-06
 import { defineConfig } from "@pandacss/dev";
+import { pandaConditions } from "./src/styles/breakpoints";
+import { orbitSemanticTokens, orbitTokens } from "./src/styles/tokens";
 
 const htmlBodyStyles = {
   colorScheme: "dark",
@@ -8,37 +10,22 @@ const htmlBodyStyles = {
   fontFamily: '"Inter Variable", system-ui, sans-serif',
   fontSize: "15px",
   lineHeight: "1.55",
+  scrollbarWidth: "thin",
+  scrollbarColor: "#51483B #14110F",
 };
 
 export default defineConfig({
   jsxFramework: "solid",
   preflight: true,
   prefix: "orbit",
+  strictTokens: true,
+  strictPropertyValues: true,
+  conditions: {
+    extend: pandaConditions,
+  },
   theme: {
-    tokens: {
-      colors: {
-        orbit: {
-          gold: { value: "#C0A146" },
-          ink: { value: "#1F1A17" },
-          red: { value: "#DA251C" },
-          paper: { value: "#F3EAD6" },
-          muted: { value: "#B5A99A" },
-          line: { value: "#51483B" },
-          surface: { value: "#29231E" },
-          green: { value: "#34D399" },
-          warn: { value: "#FBBF24" },
-          danger: { value: "#F87171" },
-          info: { value: "#60A5FA" },
-          background: { value: "#14110F" },
-          header: { value: "#191512" },
-          input: { value: "#171411" },
-        },
-      },
-      fonts: {
-        display: { value: ["Oxanium Variable", "Arial Black", "Arial", "sans-serif"] },
-        body: { value: ["Inter Variable", "system-ui", "sans-serif"] },
-      },
-    },
+    tokens: orbitTokens,
+    semanticTokens: orbitSemanticTokens,
     keyframes: {
       wipe: {
         "0%": { transform: "translateX(-125%) skew(-15deg)", opacity: 1 },
@@ -67,23 +54,40 @@ export default defineConfig({
         from: { transform: "translateX(100%)" },
         to: { transform: "translateX(0)" },
       },
+      pubPanelBounceIn: {
+        "0%": { opacity: 0, transform: "translateY(-18px) scaleY(0.92)" },
+        "45%": { opacity: 1, transform: "translateY(7px) scaleY(1.02)" },
+        "68%": { opacity: 1, transform: "translateY(-3px) scaleY(0.99)" },
+        "84%": { opacity: 1, transform: "translateY(1.5px) scaleY(1.004)" },
+        "100%": { opacity: 1, transform: "translateY(0) scaleY(1)" },
+      },
     },
   },
   globalCss: {
     html: htmlBodyStyles,
-    body: htmlBodyStyles,
+    body: {
+      ...htmlBodyStyles,
+      minWidth: "0",
+      margin: "0",
+    },
     "*": { boxSizing: "border-box" },
     "*::before": { boxSizing: "border-box" },
     "*::after": { boxSizing: "border-box" },
-    button: { fontFamily: "inherit", minHeight: "44px", cursor: "pointer" },
+    button: { font: "inherit", minHeight: "44px", cursor: "pointer" },
     input: { fontFamily: "inherit" },
     select: { fontFamily: "inherit" },
     textarea: { fontFamily: "inherit" },
-    "button:focus-visible": {
-      outline: "2px solid var(--orbit-colors-orbit-paper)",
-      outlineOffset: "4px",
+    ":is(a[href], button, summary, select, input[type='radio'], input[type='checkbox'], label[for]):not(:disabled, [aria-disabled='true'])": {
+      cursor: "pointer",
     },
-    "button:disabled": { cursor: "not-allowed", opacity: 0.5 },
+    ":is(button, select, input):is(:disabled, [aria-disabled='true'])": {
+      cursor: "not-allowed",
+      opacity: 0.5,
+    },
+    "a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible": {
+      outline: "2px solid var(--orbit-colors-orbit-paper)",
+      outlineOffset: "3px",
+    },
     h1: { margin: 0 },
     h2: { margin: 0 },
     h3: { margin: 0 },
@@ -95,6 +99,6 @@ export default defineConfig({
     },
   },
   include: ["./src/**/*.{ts,tsx}"],
-  exclude: [],
+  exclude: ["./src/prototype/**"],
   outdir: "styled-system",
 });

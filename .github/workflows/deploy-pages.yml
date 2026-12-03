@@ -49,23 +49,29 @@ jobs:
         working-directory: apps/web
         run: bun run typecheck
 
+      - name: Check style contract
+        working-directory: apps/web
+        run: bun run check:styles -- --self-test && bun run check:styles -- --enforce
+
       - name: Lint web source
         working-directory: apps/web
-        run: bunx biome lint --only=noUnusedImports --only=noUnusedVariables --only=noUnreachable --only=noInvalidUseBeforeDeclaration src/index.tsx src/domain src/application src/demo src/public src/workspace tests/unit/public-tier-audio.test.ts
+        run: bun run lint
 
       - name: Run web unit tests
         working-directory: apps/web
-        run: |
-          if [ -f tests/evidence/capture-reaudit-iv.mjs ]; then
-            bun run test:unit
-          else
-            mapfile -t test_files < <(find tests/unit src/domain src/application src/demo -type f -name '*.test.*' ! -name 'reaudit-iv-completeness.test.mjs' | sort)
-            bun test "${test_files[@]}"
-          fi
+        run: bun run test:unit
 
       - name: Build web production bundle
         working-directory: apps/web
         run: bun run build
+
+      - name: Install Playwright Chromium for smoke gate
+        working-directory: apps/web
+        run: bunx playwright install chromium --with-deps
+
+      - name: Run web smoke test against dist
+        working-directory: apps/web
+        run: bun run test:e2e tests/e2e/smoke.spec.ts --project=chromium-desktop
 
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4

@@ -5,9 +5,11 @@ import type {
 import { canSeeTicket, transition, validateTicket } from '../domain/requests.ts';
 import { effectiveSchedule, evaluatePlacement, isWaiting, recommendations, reservations } from '../domain/schedule.ts';
 
-export type MutationOptions = { operationId?: string; delayMs?: number };
+export type MutationOptions = { operationId?: string; delayMs?: number; actorId?: string };
 export type DemoAdapter = {
   getAccount(): DemoAccount | null;
+  getEpoch(): number;
+  storageWarning(): string | null;
   switchAccount(accountId: string | null): DemoAccount | null;
   getView(): OrbitView;
   evaluate(selection: ChangeSelection, target: Placement): Evaluation;

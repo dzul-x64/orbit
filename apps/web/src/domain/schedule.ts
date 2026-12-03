@@ -26,28 +26,98 @@ export function startInstant(entry: ScheduleEntry): number {
 export const durationOf = (session: Session): number => session.sks * (session.kind === 'LAB' ? 170 : 50);
 const samePlacement = (a: Placement, b: Placement) => a.weekday === b.weekday && a.start === b.start && a.roomId === b.roomId;
 
-function entry(state: OrbitState, session: Session, week: number, placement: Placement, changeId?: string): ScheduleEntry {
+type ScheduleIndex = {
+  sessionsById: Map<string, Session>;
+  roomsById: Map<string, OrbitState['rooms'][number]>;
+  participantCounts: Map<string, number>;
+  krsBySession: Map<string, Set<string>>;
+  krsByStudent: Map<string, Set<string>>;
+  incidentalByKey: Map<string, ScheduleChange>;
+  permanentByKey: Map<string, ScheduleChange>;
+  reservationsAll: Reservation[];
+};
+
+function buildScheduleIndex(state: OrbitState): ScheduleIndex {
+  const sessionsById = new Map<string, Session>();
+  for (const session of state.sessions) sessionsById.set(session.id, session);
+  const roomsById = new Map<string, OrbitState['rooms'][number]>();
+  for (const room of state.rooms) roomsById.set(room.id, room);
+
+  const participantCounts = new Map<string, number>();
+  const krsBySession = new Map<string, Set<string>>();
+  const krsByStudent = new Map<string, Set<string>>();
+  for (const row of state.krs) {
+    participantCounts.set(row.sessionId, (participantCounts.get(row.sessionId) ?? 0) + 1);
+    let enrolled = krsBySession.get(row.sessionId);
+    if (!enrolled) {
+      enrolled = new Set();
+      krsBySession.set(row.sessionId, enrolled);
+    }
+    enrolled.add(row.studentId);
+    let studentSessions = krsByStudent.get(row.studentId);
+    if (!studentSessions) {
+      studentSessions = new Set();
+      krsByStudent.set(row.studentId, studentSessions);
+    }
+    studentSessions.add(row.sessionId);
+  }
+
+  const incidentalByKey = new Map<string, ScheduleChange>();
+  const permanentByKey = new Map<string, ScheduleChange>();
+  for (const row of state.history) {
+    const key = `${row.after.sessionId}:${row.after.week}`;
+    if (row.scope === 'INCIDENTAL' && !incidentalByKey.has(key)) incidentalByKey.set(key, row);
+    else if (row.scope === 'PERMANENT' && !permanentByKey.has(key)) permanentByKey.set(key, row);
+  }
+
+  return {
+    sessionsById,
+    roomsById,
+    participantCounts,
+    krsBySession,
+    krsByStudent,
+    incidentalByKey,
+    permanentByKey,
+    reservationsAll: reservations(state),
+  };
+}
+
+function approvedFromIndex(
+  index: ScheduleIndex, sessionId: string, week: number, scope: ScheduleChange['scope'],
+): ScheduleChange | undefined {
+  const key = `${sessionId}:${week}`;
+  return scope === 'INCIDENTAL' ? index.incidentalByKey.get(key) : index.permanentByKey.get(key);
+}
+
+function entry(
+  state: OrbitState, session: Session, week: number, placement: Placement, changeId?: string,
+  participantCount?: number,
+): ScheduleEntry {
   const { id, base: _base, siblingGroup: _sibling, ...metadata } = session;
   const duration = durationOf(session);
   return {
     ...metadata, weekday: placement.weekday, start: placement.start, roomId: placement.roomId,
     id: `${id}:${week}`, sessionId: id, week, date: dateFor(state, week, placement.weekday),
-    duration, end: placement.start + duration, participants: state.krs.filter((row) => row.sessionId === id).length,
+    duration, end: placement.start + duration,
+    participants: participantCount ?? state.krs.filter((row) => row.sessionId === id).length,
     ...(changeId ? { changeId } : {}),
   };
 }
 
-function approvedChange(state: OrbitState, sessionId: string, week: number, scope: ScheduleChange['scope']) {
-  return state.history.find((row) => row.after.sessionId === sessionId && row.after.week === week && row.scope === scope);
-}
-
 export function effectiveSchedule(state: OrbitState): ScheduleEntry[] {
-  return Array.from({ length: state.semester.weeks }, (_, index) => index + 1).flatMap((week) =>
-    state.sessions.map((session) => {
-      const change = approvedChange(state, session.id, week, 'INCIDENTAL') ?? approvedChange(state, session.id, week, 'PERMANENT');
-      return entry(state, session, week, change?.after ?? session.base, change?.id);
-    }),
-  ).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.roomId.localeCompare(b.roomId));
+  const index = buildScheduleIndex(state);
+  const out: ScheduleEntry[] = [];
+  for (let week = 1; week <= state.semester.weeks; week++) {
+    for (const session of state.sessions) {
+      const change = approvedFromIndex(index, session.id, week, 'INCIDENTAL')
+        ?? approvedFromIndex(index, session.id, week, 'PERMANENT');
+      out.push(entry(
+        state, session, week, change?.after ?? session.base, change?.id,
+        index.participantCounts.get(session.id) ?? 0,
+      ));
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.roomId.localeCompare(b.roomId));
 }
 
 export const isWaiting = (ticket: ChangeRequest) => ticket.status === 'WAITING_KAPRODI_APPROVAL';
@@ -62,20 +132,55 @@ export function reservations(state: OrbitState): Reservation[] {
 
 type Range = Pick<Window, 'start' | 'end' | 'weekday'>;
 const overlaps = (a: Range, b: Range) => a.weekday === b.weekday && a.start < b.end && b.start < a.end;
-const applies = (window: Window, event: ScheduleEntry) => window.week === undefined || event.week === window.week;
+const applies = (window: Window, event: { week: number }) => window.week === undefined || event.week === window.week;
+
+function conflictingSessionsFor(index: ScheduleIndex, sessionId: string): Set<string> {
+  const conflicts = new Set<string>();
+  const students = index.krsBySession.get(sessionId);
+  if (!students) return conflicts;
+  for (const studentId of students) {
+    const enrolled = index.krsByStudent.get(studentId);
+    if (!enrolled) continue;
+    for (const otherId of enrolled) {
+      if (otherId !== sessionId) conflicts.add(otherId);
+    }
+  }
+  return conflicts;
+}
 
 function placementIssues(
   state: OrbitState, moves: ScheduleMove[], schedule: ScheduleEntry[], ignoreTicketId?: string,
+  indexArg?: ScheduleIndex, scheduleByWeekArg?: Map<number, ScheduleEntry[]>,
 ): Issue[] {
-  const locks = reservations(state).filter((lock) => lock.ticketId !== ignoreTicketId);
+  const index = indexArg ?? buildScheduleIndex(state);
+  const locks = ignoreTicketId
+    ? index.reservationsAll.filter((lock) => lock.ticketId !== ignoreTicketId)
+    : index.reservationsAll;
+  const locksByWeek = new Map<number, Reservation[]>();
+  for (const lock of locks) {
+    let list = locksByWeek.get(lock.week);
+    if (!list) { list = []; locksByWeek.set(lock.week, list); }
+    list.push(lock);
+  }
+  let scheduleByWeek = scheduleByWeekArg;
+  if (!scheduleByWeek) {
+    scheduleByWeek = new Map<number, ScheduleEntry[]>();
+    for (const item of schedule) {
+      let list = scheduleByWeek.get(item.week);
+      if (!list) { list = []; scheduleByWeek.set(item.week, list); }
+      list.push(item);
+    }
+  }
+
   const issues: Issue[] = [];
+  const krsCache = new Map<string, Set<string>>();
   for (const { after } of moves) {
     const add = (code: Issue['code'], message: string) => {
       if (!issues.some((issue) => issue.code === code && issue.week === after.week)) issues.push({ code, message, week: after.week });
     };
     const { week, sessionId } = after;
-    const session = state.sessions.find((item) => item.id === sessionId)!;
-    const room = state.rooms.find((item) => item.id === after.roomId)!;
+    const session = index.sessionsById.get(sessionId)!;
+    const room = index.roomsById.get(after.roomId)!;
     const occupied = { ...after, end: after.end + ROOM_BUFFER };
     if (room.kind !== after.kind) add('ROOM_TYPE', 'Tipe ruang tidak cocok dengan sesi.');
     if (room.capacity < after.participants) add('ROOM_CAPACITY', 'Kapasitas ruang tidak cukup.');
@@ -87,16 +192,20 @@ function placementIssues(
     if (state.unavailability.some((window) => window.lecturerId === after.lecturerId && applies(window, after) && overlaps(window, after))) {
       add('LECTURER_UNAVAILABLE', 'Dosen tidak tersedia pada jam ini.');
     }
-    for (const lock of locks) {
-      if (lock.week === week && (lock.sessionId === sessionId || (lock.roomId === room.id && overlaps(lock, occupied)))) {
+    for (const lock of locksByWeek.get(week) ?? []) {
+      if (lock.sessionId === sessionId || (lock.roomId === room.id && overlaps(lock, occupied))) {
         add('SOFT_LOCK', 'Sesi atau ruang sedang ditahan oleh pengajuan lain.');
       }
     }
-    const students = new Set(state.krs.filter((row) => row.sessionId === sessionId).map((row) => row.studentId));
-    for (const other of schedule) {
-      if (other.week !== week || other.sessionId === sessionId) continue;
+    let conflicting = krsCache.get(sessionId);
+    if (!conflicting) {
+      conflicting = conflictingSessionsFor(index, sessionId);
+      krsCache.set(sessionId, conflicting);
+    }
+    for (const other of scheduleByWeek.get(week) ?? []) {
+      if (other.sessionId === sessionId) continue;
       if (session.siblingGroup && after.weekday === other.weekday &&
-          state.sessions.some((item) => item.id === other.sessionId && item.siblingGroup === session.siblingGroup)) {
+          index.sessionsById.get(other.sessionId)?.siblingGroup === session.siblingGroup) {
         add('SIBLING_CONFLICT', 'Sesi pecahan harus berlangsung pada hari berbeda.');
       }
       if (other.roomId === room.id && overlaps(occupied, { ...other, end: other.end + ROOM_BUFFER })) {
@@ -104,7 +213,7 @@ function placementIssues(
       }
       if (!overlaps(after, other)) continue;
       if (other.lecturerId === after.lecturerId) add('LECTURER_CONFLICT', 'Dosen mengajar sesi lain pada jam ini.');
-      if (state.krs.some((row) => row.sessionId === other.sessionId && students.has(row.studentId))) {
+      if (conflicting.has(other.sessionId)) {
         add('KRS_CONFLICT', 'Jadwal bertabrakan dengan KRS peserta.');
       }
     }
@@ -114,10 +223,11 @@ function placementIssues(
 
 export function evaluatePlacement(
   state: OrbitState, now: string, selection: ChangeSelection, target: Placement,
-  options: { ignoreTicketId?: string; emergency?: boolean; schedule?: ScheduleEntry[] } = {},
+  options: { ignoreTicketId?: string; emergency?: boolean; schedule?: ScheduleEntry[]; _index?: ScheduleIndex; _scheduleByWeek?: Map<number, ScheduleEntry[]> } = {},
 ): Evaluation {
+  const index = options._index ?? buildScheduleIndex(state);
   const fail = (code: Issue['code'], message: string): Evaluation => ({ ok: false, version: state.version, issues: [{ code, message }] });
-  const session = state.sessions.find(({ id }) => id === selection.sessionId);
+  const session = index.sessionsById.get(selection.sessionId);
   if (!session) return fail('NOT_FOUND', 'Sesi tidak ditemukan.');
   if (!Number.isInteger(selection.week) || selection.week < 1 || selection.week > state.semester.weeks ||
       (selection.scope !== 'INCIDENTAL' && selection.scope !== 'PERMANENT')) {
@@ -125,26 +235,43 @@ export function evaluatePlacement(
   }
   if (!Number.isInteger(target.weekday) || target.weekday < 1 || target.weekday > 5 ||
       target.start % TICK !== 0 || target.start < DAY_START || target.start + durationOf(session) > DAY_END ||
-      !state.rooms.some(({ id }) => id === target.roomId)) return fail('INVALID_SLOT', 'Pilih ruang dan waktu pada grid 5 menit.');
+      !index.roomsById.has(target.roomId)) return fail('INVALID_SLOT', 'Pilih ruang dan waktu pada grid 5 menit.');
 
   const schedule = options.schedule ?? effectiveSchedule(state);
+  let scheduleByWeek = options._scheduleByWeek;
+  if (!scheduleByWeek) {
+    scheduleByWeek = new Map<number, ScheduleEntry[]>();
+    for (const item of schedule) {
+      let list = scheduleByWeek.get(item.week);
+      if (!list) { list = []; scheduleByWeek.set(item.week, list); }
+      list.push(item);
+    }
+  }
+  const byWeekSession = new Map<number, ScheduleEntry>();
+  for (let week = selection.week; week <= (selection.scope === 'PERMANENT' ? state.semester.weeks : selection.week); week++) {
+    for (const item of scheduleByWeek.get(week) ?? []) {
+      if (item.sessionId === session.id) { byWeekSession.set(week, item); break; }
+    }
+  }
+  const participantCount = index.participantCounts.get(session.id) ?? 0;
+
   const moves: ScheduleMove[] = [];
   for (let week = selection.week; week <= (selection.scope === 'PERMANENT' ? state.semester.weeks : selection.week); week++) {
-    const before = schedule.find((item) => item.sessionId === session.id && item.week === week)!;
-    if (selection.scope === 'PERMANENT' && approvedChange(state, session.id, week, 'INCIDENTAL')) continue;
+    const before = byWeekSession.get(week)!;
+    if (selection.scope === 'PERMANENT' && approvedFromIndex(index, session.id, week, 'INCIDENTAL')) continue;
     if (samePlacement(before, target)) continue;
-    if (approvedChange(state, session.id, week, selection.scope)) {
+    if (approvedFromIndex(index, session.id, week, selection.scope)) {
       // ponytail: do not invent policy for repeat amendments of the same scope.
       return fail('INVALID_SCOPE', 'Perubahan ulang dengan cakupan sama pada pertemuan ini belum tersedia.');
     }
-    moves.push({ before, after: entry(state, session, week, target) });
+    moves.push({ before, after: entry(state, session, week, target, undefined, participantCount) });
   }
   const first = moves[0];
   if (!first) return fail('UNCHANGED', 'Tidak ada pertemuan yang berubah.');
   const earliest = first.before.date < first.after.date ? first.before.date : first.after.date;
   const cutoff = `${earliest}T00:00:00+07:00`;
   const preview: ChangePreview = { ...first, weeks: moves.map(({ before }) => before.week), participants: first.before.participants, cutoff, moves };
-  const issues = placementIssues(state, moves, schedule, options.ignoreTicketId);
+  const issues = placementIssues(state, moves, schedule, options.ignoreTicketId, index, scheduleByWeek);
   if (options.emergency) {
     if (now.slice(0, 10) !== earliest) issues.unshift({ code: 'NOT_EMERGENCY_DAY', message: 'Override hanya tersedia pada hari pelaksanaan paling awal.' });
     else if (moves.some(({ before, after }) => Math.min(startInstant(before), startInstant(after)) <= Date.parse(now))) {
@@ -157,18 +284,166 @@ export function evaluatePlacement(
 }
 
 export function recommendations(state: OrbitState, now: string, selection: ChangeSelection, limit = 12): Recommendation[] {
-  const recommendations: Recommendation[] = [];
-  if (!Number.isFinite(limit) || limit < 1) return recommendations;
+  const out: Recommendation[] = [];
+  if (!Number.isFinite(limit) || limit < 1) return out;
+  const maxResults = Math.floor(limit);
+  const index = buildScheduleIndex(state);
+  const session = index.sessionsById.get(selection.sessionId);
+  if (!session) return out;
+  if (!Number.isInteger(selection.week) || selection.week < 1 || selection.week > state.semester.weeks ||
+      (selection.scope !== 'INCIDENTAL' && selection.scope !== 'PERMANENT')) {
+    return out;
+  }
+
+  const duration = durationOf(session);
+  const maxStart = DAY_END - duration;
+  const participantCount = index.participantCounts.get(session.id) ?? 0;
+  const validRooms = state.rooms.filter((room) => room.kind === session.kind && room.capacity >= participantCount);
+  if (!validRooms.length) return out;
+
   const schedule = effectiveSchedule(state);
-  for (let weekday = 1; weekday <= 5; weekday++) {
-    for (let start = DAY_START; start < DAY_END; start += TICK) {
-      for (const room of state.rooms) {
-        const target = { weekday, start, roomId: room.id };
-        const result = evaluatePlacement(state, now, selection, target, { schedule });
-        if (result.ok && result.preview) recommendations.push({ target, preview: result.preview });
-        if (recommendations.length >= Math.floor(limit)) return recommendations;
+  const scheduleByWeek = new Map<number, ScheduleEntry[]>();
+  const scheduleByWeekDay = new Map<string, ScheduleEntry[]>();
+  const beforeByWeek = new Map<number, ScheduleEntry>();
+  const endWeek = selection.scope === 'PERMANENT' ? state.semester.weeks : selection.week;
+  for (const item of schedule) {
+    let wList = scheduleByWeek.get(item.week);
+    if (!wList) { wList = []; scheduleByWeek.set(item.week, wList); }
+    wList.push(item);
+    if (item.week >= selection.week && item.week <= endWeek) {
+      if (item.sessionId === session.id) {
+        beforeByWeek.set(item.week, item);
+      } else {
+        const key = `${item.week}:${item.weekday}`;
+        let wdList = scheduleByWeekDay.get(key);
+        if (!wdList) { wdList = []; scheduleByWeekDay.set(key, wdList); }
+        wdList.push(item);
       }
     }
   }
-  return recommendations;
+
+  // Weeks that participate in moves (excluding permanent-overridden incidental weeks)
+  const activeWeeks: { week: number; before: ScheduleEntry; repeatBlocked: boolean }[] = [];
+  for (let week = selection.week; week <= endWeek; week++) {
+    if (selection.scope === 'PERMANENT' && approvedFromIndex(index, session.id, week, 'INCIDENTAL')) continue;
+    const before = beforeByWeek.get(week);
+    if (!before) continue;
+    activeWeeks.push({
+      week,
+      before,
+      repeatBlocked: Boolean(approvedFromIndex(index, session.id, week, selection.scope)),
+    });
+  }
+  if (!activeWeeks.length) return out;
+
+  const nowMs = Date.parse(now);
+  const conflictingSessions = conflictingSessionsFor(index, session.id);
+  const siblingIds = new Set<string>();
+  if (session.siblingGroup) {
+    for (const s of state.sessions) {
+      if (s.siblingGroup === session.siblingGroup && s.id !== session.id) siblingIds.add(s.id);
+    }
+  }
+  const locksByWeekDay = new Map<string, Reservation[]>();
+  const sessionLockedWeeks = new Set<number>();
+  for (const lock of index.reservationsAll) {
+    if (lock.sessionId === session.id) sessionLockedWeeks.add(lock.week);
+    const key = `${lock.week}:${lock.weekday}`;
+    let list = locksByWeekDay.get(key);
+    if (!list) { list = []; locksByWeekDay.set(key, list); }
+    list.push(lock);
+  }
+  const lecturerUnavail = state.unavailability.filter((w) => w.lecturerId === session.lecturerId);
+  const globalBlackoutsByDay = new Map<number, Window[]>();
+  const roomBlackoutsByRoomDay = new Map<string, Window[]>();
+  for (const w of state.blackouts) {
+    if (w.roomId) {
+      const key = `${w.roomId}:${w.weekday}`;
+      let list = roomBlackoutsByRoomDay.get(key);
+      if (!list) { list = []; roomBlackoutsByRoomDay.set(key, list); }
+      list.push(w);
+    } else {
+      let list = globalBlackoutsByDay.get(w.weekday);
+      if (!list) { list = []; globalBlackoutsByDay.set(w.weekday, list); }
+      list.push(w);
+    }
+  }
+
+  for (let weekday = 1; weekday <= 5; weekday++) {
+    const globalBlackouts = globalBlackoutsByDay.get(weekday) ?? [];
+    for (let start = DAY_START; start <= maxStart; start += TICK) {
+      const end = start + duration;
+      const occupiedEnd = end + ROOM_BUFFER;
+
+      // Global blackout / lecturer unavailable check independent of room when same week matches
+      let globalBlocked = false;
+      for (const w of globalBlackouts) {
+        if (w.start < end && start < w.end && (w.week === undefined || activeWeeks.some(({ week, before }) =>
+          week === w.week && !(before.weekday === weekday && before.start === start && validRooms.some((r) => r.id === before.roomId))))) {
+          if (w.week === undefined) { globalBlocked = true; break; }
+        }
+      }
+      if (globalBlocked) continue;
+
+      let lecturerBlockedAllWeeks = false;
+      for (const w of lecturerUnavail) {
+        if (w.weekday === weekday && w.start < end && start < w.end && w.week === undefined) {
+          lecturerBlockedAllWeeks = true; break;
+        }
+      }
+      if (lecturerBlockedAllWeeks) continue;
+
+      for (const room of validRooms) {
+        let firstBefore: ScheduleEntry | undefined;
+        let blocked = false;
+        const roomBlackouts = roomBlackoutsByRoomDay.get(`${room.id}:${weekday}`) ?? [];
+
+        for (let i = 0; i < activeWeeks.length; i++) {
+          const { week, before, repeatBlocked } = activeWeeks[i]!;
+          if (before.weekday === weekday && before.start === start && before.roomId === room.id) continue;
+          if (repeatBlocked) { blocked = true; break; }
+          if (!firstBefore) {
+            firstBefore = before;
+            const afterDate = dateFor(state, week, weekday);
+            const earliest = before.date < afterDate ? before.date : afterDate;
+            if (nowMs >= Date.parse(`${earliest}T00:00:00+07:00`)) { blocked = true; break; }
+          }
+          if (sessionLockedWeeks.has(week)) { blocked = true; break; }
+          for (const w of globalBlackouts) {
+            if ((w.week === undefined || w.week === week) && w.start < end && start < w.end) { blocked = true; break; }
+          }
+          if (blocked) break;
+          for (const w of roomBlackouts) {
+            if ((w.week === undefined || w.week === week) && w.start < occupiedEnd && start < w.end) { blocked = true; break; }
+          }
+          if (blocked) break;
+          for (const w of lecturerUnavail) {
+            if (w.weekday === weekday && (w.week === undefined || w.week === week) && w.start < end && start < w.end) { blocked = true; break; }
+          }
+          if (blocked) break;
+          for (const lock of locksByWeekDay.get(`${week}:${weekday}`) ?? []) {
+            if (lock.roomId === room.id && lock.start < occupiedEnd && start < lock.end) { blocked = true; break; }
+          }
+          if (blocked) break;
+          for (const other of scheduleByWeekDay.get(`${week}:${weekday}`) ?? []) {
+            if (siblingIds.has(other.sessionId)) { blocked = true; break; }
+            if (other.roomId === room.id && start < other.end + ROOM_BUFFER && other.start < occupiedEnd) { blocked = true; break; }
+            if (start < other.end && other.start < end) {
+              if (other.lecturerId === session.lecturerId || conflictingSessions.has(other.sessionId)) {
+                blocked = true; break;
+              }
+            }
+          }
+          if (blocked) break;
+        }
+        if (blocked || !firstBefore) continue;
+
+        const target = { weekday, start, roomId: room.id };
+        const result = evaluatePlacement(state, now, selection, target, { schedule, _index: index, _scheduleByWeek: scheduleByWeek });
+        if (result.ok && result.preview) out.push({ target, preview: result.preview });
+        if (out.length >= maxResults) return out;
+      }
+    }
+  }
+  return out;
 }

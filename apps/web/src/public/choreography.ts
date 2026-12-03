@@ -1,4 +1,6 @@
 import type { PublicPath } from "./orbit";
+import { cx } from "../../styled-system/css";
+import { pubChoreoOverlay } from "../styles/public.styles";
 
 type Source = { x: number; y: number; radius: number };
 
@@ -33,16 +35,9 @@ function overlaySVG(path: PublicPath): SVGSVGElement {
   const w = window.innerWidth ?? 0;
   const h = window.innerHeight ?? 0;
   const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("class", `pub-choreo-overlay pub-${path.slice(1)}-overlay`);
+  svg.setAttribute("class", cx("pub-choreo-overlay", `pub-${path.slice(1)}-overlay`, pubChoreoOverlay));
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  svg.style.position = "fixed";
-  svg.style.left = "0";
-  svg.style.top = "0";
-  svg.style.width = `${w}px`;
-  svg.style.height = `${h}px`;
-  svg.style.zIndex = "50";
-  svg.style.pointerEvents = "none";
   return svg;
 }
 
@@ -190,8 +185,7 @@ export function choreograph(path: PublicPath, source: Source): () => void {
   // on /cara-kerja and ring guides on /demo do not stay frozen over readable content.
   const fadeTimer = typeof setTimeout === "function"
     ? setTimeout(() => {
-        svg.style.transition = "opacity 260ms ease-out";
-        svg.style.opacity = "0";
+        svg.setAttribute("data-fading", "true");
       }, DURATION + 140)
     : undefined;
   return () => {

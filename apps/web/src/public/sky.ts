@@ -1306,10 +1306,15 @@ let staticCache: {
   h: number;
   aim: [number, number];
   zoom: number;
+  builtAt: number;
 } | null = null;
 
-function keyEquals(a: [number, number], b: [number, number]): boolean {
-  return a[0] === b[0] && a[1] === b[1];
+function keyCloseEnough(a: [number, number], b: [number, number], za: number, zb: number, elapsedMsSinceBuild: number): boolean {
+  if (a[0] === b[0] && a[1] === b[1] && za === zb) return true;
+  // Cap cache rebuilds to ~20 Hz during continuous easing/drag (OPT-01), snapping
+  // cleanly to exact coordinates once elapsedMsSinceBuild >= 50 ms.
+  if (elapsedMsSinceBuild < 50) return true;
+  return Math.abs(a[0] - b[0]) < 0.0004 && Math.abs(a[1] - b[1]) < 0.0004 && Math.abs(za - zb) < 0.001;
 }
 
 function drawLayers(
@@ -1356,17 +1361,19 @@ export function renderSky(
     return;
   }
 
+  const now = typeof performance !== "undefined" ? performance.now() : 0;
   // Static stars & nebula are cached per camera state and blitted quickly each frame.
   if (
     !staticCache ||
     staticCache.w !== width ||
     staticCache.h !== height ||
-    !keyEquals(staticCache.aim, aim) ||
-    staticCache.zoom !== zoom
+    !keyCloseEnough(staticCache.aim, aim, staticCache.zoom, zoom, now - staticCache.builtAt)
   ) {
     const off = staticCache?.canvas ?? document.createElement("canvas");
-    off.width = width;
-    off.height = height;
+    if (off.width !== width || off.height !== height) {
+      off.width = width;
+      off.height = height;
+    }
     const octx = off.getContext("2d")!;
     octx.save();
     octx.fillStyle = "#040302";
@@ -1384,7 +1391,7 @@ export function renderSky(
       octx.restore();
     }
     octx.restore();
-    staticCache = { canvas: off, w: width, h: height, aim: [...aim], zoom };
+    staticCache = { canvas: off, w: width, h: height, aim: [...aim], zoom, builtAt: now };
   }
 
   ctx.drawImage(staticCache.canvas, 0, 0);

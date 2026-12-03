@@ -75,7 +75,7 @@ test("R05 partial: explicit Daftar tujuan open shows four targets, close restore
   });
   await page.goto("/");
   await expect(spatialVisible(page)).toHaveCount(4);
-  const enlarged = await page.addStyleTag({ content: '.pub-satellite[data-satellite="04"] { min-width: 1700px !important; }' });
+  await page.addStyleTag({ content: '.pub-satellite[data-satellite="04"] { min-width: 1700px !important; }' });
   await page.setViewportSize({ width: 1439, height: 900 });
   await waitPaint(page);
 

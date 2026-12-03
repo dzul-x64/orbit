@@ -25,7 +25,8 @@ Local gate green: `asep check --rigor T2` = 27 MUST, 0 anti-slop; `task ci` = EX
 | Path | Contents |
 |---|---|
 | `apps/api` | domain, db/schema, routes, services, tests |
-| `apps/web/src/prototype` | domain, services, infrastructure, ui, components |
+| `apps/web/src` | `public` (orbital landing), `workspace` (role views & calendar), `styles` (Panda CSS design system + AST gate), `domain`, `application`, `demo` |
+| `apps/web/src/prototype` | legacy reference scaffolding (excluded from Panda extraction, covered by historical unit specs) |
 | `docs/PRD.md` | product requirements |
 | `docs/TDD.md` | design & testing |
 | `docs/TRACEABILITY.md` | requirements traceability |
@@ -46,9 +47,14 @@ Open http://localhost:5173. Demo frontend uses simulation data, does not call AP
 ## Verification
 
 ```bash
-task ci
-asep check --rigor T2
-bun test
+# Workspace web gate
+cd apps/web
+bun run typecheck
+bun run check:styles
+bun run lint
+bun run test:unit
+bun run build
+bun run test:e2e --project=chromium-desktop
 ```
 
 ## Main API Endpoints

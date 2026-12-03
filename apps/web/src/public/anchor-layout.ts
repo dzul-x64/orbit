@@ -69,19 +69,42 @@ function leaderCrossesBody(ax: number, ay: number, lx: number, ly: number, lw: n
 
 type Candidate = { x: number; y: number; anchorX: number; anchorY: number; score: number };
 
-type Point = readonly [number, number];
-type Segment = readonly [Point, Point];
-const leader = (p: Placement): Segment => [[p.anchorX, p.anchorY], [clamp(p.anchorX, p.x, p.x + p.w), clamp(p.anchorY, p.y, p.y + p.h)]];
-
-function crosses([a, b]: Segment, [c, d]: Segment): boolean {
-  const side = (p: Point, q: Point, r: Point) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
-  return [0, 1].every(i => Math.max(Math.min(a[i]!, b[i]!), Math.min(c[i]!, d[i]!)) <= Math.min(Math.max(a[i]!, b[i]!), Math.max(c[i]!, d[i]!))) &&
-    side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0;
+function segCrosses(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean {
+  if (
+    Math.max(Math.min(ax, bx), Math.min(cx, dx)) > Math.min(Math.max(ax, bx), Math.max(cx, dx)) ||
+    Math.max(Math.min(ay, by), Math.min(cy, dy)) > Math.min(Math.max(ay, by), Math.max(cy, dy))
+  ) {
+    return false;
+  }
+  const s1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const s2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  const s3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
+  const s4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  return s1 * s2 <= 0 && s3 * s4 <= 0;
 }
 
-function hitsRect(s: Segment, { x, y, w, h }: Pick<Placement, "x" | "y" | "w" | "h">): boolean {
-  const corners: Point[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
-  return s.some(([px, py]) => px >= x && px <= x + w && py >= y && py <= y + h) || corners.some((p, i) => crosses(s, [p, corners[(i + 1) % 4]!]));
+function leaderHitsRect(ax: number, ay: number, lx: number, ly: number, lw: number, lh: number, rx: number, ry: number, rw: number, rh: number): boolean {
+  const bx = clamp(ax, lx, lx + lw);
+  const by = clamp(ay, ly, ly + lh);
+  const rx2 = rx + rw;
+  const ry2 = ry + rh;
+  if ((ax >= rx && ax <= rx2 && ay >= ry && ay <= ry2) || (bx >= rx && bx <= rx2 && by >= ry && by <= ry2)) {
+    return true;
+  }
+  return (
+    segCrosses(ax, ay, bx, by, rx, ry, rx2, ry) ||
+    segCrosses(ax, ay, bx, by, rx2, ry, rx2, ry2) ||
+    segCrosses(ax, ay, bx, by, rx2, ry2, rx, ry2) ||
+    segCrosses(ax, ay, bx, by, rx, ry2, rx, ry)
+  );
+}
+
+function leadersCross(a: Placement, b: Placement): boolean {
+  const ax2 = clamp(a.anchorX, a.x, a.x + a.w);
+  const ay2 = clamp(a.anchorY, a.y, a.y + a.h);
+  const bx2 = clamp(b.anchorX, b.x, b.x + b.w);
+  const by2 = clamp(b.anchorY, b.y, b.y + b.h);
+  return segCrosses(a.anchorX, a.anchorY, ax2, ay2, b.anchorX, b.anchorY, bx2, by2);
 }
 
 function candidatesFor(node: AnchorNode, w: number, h: number, viewport: { w: number; h: number }, maxAnchorDistance: number): Candidate[] {
@@ -133,23 +156,27 @@ function candidatesFor(node: AnchorNode, w: number, h: number, viewport: { w: nu
 }
 
 function candidateValid(c: Candidate, w: number, h: number, node: AnchorNode, others: AnchorNode[], exclusions: Exclusion[]): boolean {
-  const label = { x: c.x, y: c.y, w, h };
-  const line = leader({ ...label, path: node.path, anchorX: node.x, anchorY: node.y });
   for (const ex of exclusions) {
     if (ex.kind === "rect") {
-      if (rectOverlaps(label, ex, PAD) || hitsRect(line, ex)) return false;
+      if (
+        !(c.x >= ex.x + ex.w + PAD || c.x + w + PAD <= ex.x || c.y >= ex.y + ex.h + PAD || c.y + h + PAD <= ex.y) ||
+        leaderHitsRect(node.x, node.y, c.x, c.y, w, h, ex.x, ex.y, ex.w, ex.h)
+      ) {
+        return false;
+      }
     } else {
       if (rectOverlapsCircle(c.x, c.y, w, h, ex.cx, ex.cy, ex.r, PAD)) return false;
       // A near-side moon may project over the core. Its leader can exit its silhouette, not cross it from outside.
       if (hypot(node.x - ex.cx, node.y - ex.cy) > ex.r && leaderCrossesBody(node.x, node.y, c.x, c.y, w, h, { x: ex.cx, y: ex.cy, radius: ex.r })) return false;
     }
   }
-  // Must not cover another visible body (decorative occlusion); own anchor is allowed.
+  // Must not cover another visible body or cross its silhouette with a leader line.
   for (const other of others) {
     if (other.path === node.path || !other.visible) continue;
     const closestX = clamp(other.x, c.x, c.x + w);
     const closestY = clamp(other.y, c.y, c.y + h);
     if (hypot(closestX - other.x, closestY - other.y) < other.radius + PAD) return false;
+    if (leaderCrossesBody(node.x, node.y, c.x, c.y, w, h, other, PAD)) return false;
   }
   return true;
 }
@@ -180,18 +207,10 @@ export function layoutAnchors({
 }): AnchorLayoutResult {
   const prevByPath = new Map<string, { x: number; y: number }>();
   for (const p of previous ?? []) prevByPath.set(p.path, { x: p.x, y: p.y });
-  const nodeByPath = new Map<string, AnchorNode>();
-  for (const n of anchors) nodeByPath.set(n.path, n);
 
-  // Per-label valid candidates (hard validity, ignoring other labels). An anchor
-  // that cannot be measured, or that has no valid candidate within bounds and
-  // protected rects, can never be placed: record it as missing and keep placing
-  // the rest instead of killing the whole assignment (the old all-or-nothing).
   const placeable: { path: string; w: number; h: number; selected: boolean; candidates: Candidate[] }[] = [];
   const missing: MissingDestination[] = [];
   for (const node of anchors) {
-    // Invisible anchors are not placed; they are reported per-ID so the caller
-    // can render an equivalent reachable link instead of collapsing navigation.
     if (!node.visible) {
       missing.push({ path: node.path, reason: "anchor not visible" });
       continue;
@@ -215,8 +234,6 @@ export function layoutAnchors({
     placeable.push({ path: node.path, w: m.w, h: m.h, selected: selected === node.path, candidates: cands.slice(0, MAX_CANDIDATES) });
   }
 
-  // Selected destination first (priority), then most-constrained first so the
-  // bounded search places as many labels as possible before the node budget runs out.
   placeable.sort((a, b) => {
     if (a.selected && !b.selected) return -1;
     if (!a.selected && b.selected) return 1;
@@ -225,55 +242,48 @@ export function layoutAnchors({
 
   const count = placeable.length;
   const bestPlacements: Placement[] = [];
+  const placedStack: Placement[] = [];
   let bestCount = -1;
   let bestCost = Infinity;
   let remaining = MAX_NODES;
 
   const conflicts = (cand: Placement, prev: Placement): boolean =>
     rectOverlaps(cand, prev, PAD)
-    || hitsRect(leader(cand), prev)
-    || hitsRect(leader(prev), cand)
-    || crosses(leader(cand), leader(prev));
+    || leaderHitsRect(cand.anchorX, cand.anchorY, cand.x, cand.y, cand.w, cand.h, prev.x, prev.y, prev.w, prev.h)
+    || leaderHitsRect(prev.anchorX, prev.anchorY, prev.x, prev.y, prev.w, prev.h, cand.x, cand.y, cand.w, cand.h)
+    || leadersCross(cand, prev);
 
-  const leaderOk = (cand: Placement, node: AnchorNode): boolean => {
-    for (const other of anchors) {
-      if (other.path === node.path || !other.visible) continue;
-      if (leaderCrossesBody(node.x, node.y, cand.x, cand.y, cand.w, cand.h, other, PAD)) return false;
-    }
-    return true;
-  };
-
-  // Bounded subset search. At each label we either place a compatible candidate
-  // or skip it (recorded as missing). Objective: maximise placed count, then
-  // minimise cost. A skipped destination never hides a valid sibling.
-  // ponytail: exact maximum-subset branch-and-bound over skips when destinations
-  // exceed ~12 or MAX_NODES is routinely exhausted; ceiling is MAX_NODES.
-  const enumerate = (i: number, score: number, placedCount: number, placed: Placement[]): void => {
+  const enumerate = (i: number, score: number, placedCount: number): void => {
     if (remaining-- <= 0) return;
     if (placedCount + (count - i) < bestCount) return;
+    if (placedCount + (count - i) === bestCount && score >= bestCost) return;
     if (i === count) {
       if (placedCount > bestCount || (placedCount === bestCount && score < bestCost)) {
         bestCount = placedCount;
         bestCost = score;
         bestPlacements.length = 0;
-        bestPlacements.push(...placed);
+        for (let k = 0; k < placedStack.length; k++) bestPlacements.push(placedStack[k]!);
       }
       return;
     }
     const entry = placeable[i]!;
-    const node = nodeByPath.get(entry.path)!;
     for (let k = 0; k < entry.candidates.length; k++) {
       const c = entry.candidates[k]!;
+      if (placedCount + (count - i) === bestCount && score + c.score >= bestCost) break;
       const cand: Placement = { path: entry.path, x: c.x, y: c.y, w: entry.w, h: entry.h, anchorX: c.anchorX, anchorY: c.anchorY };
-      if (placed.some((p) => conflicts(cand, p))) continue;
-      if (!leaderOk(cand, node)) continue;
-      enumerate(i + 1, score + c.score, placedCount + 1, [...placed, cand]);
+      let collides = false;
+      for (let pIdx = 0; pIdx < placedStack.length; pIdx++) {
+        if (conflicts(cand, placedStack[pIdx]!)) { collides = true; break; }
+      }
+      if (collides) continue;
+      placedStack.push(cand);
+      enumerate(i + 1, score + c.score, placedCount + 1);
+      placedStack.pop();
     }
-    // skip: this destination stays missing; it does not hide other destinations
-    enumerate(i + 1, score, placedCount, placed);
+    enumerate(i + 1, score, placedCount);
   };
 
-  enumerate(0, 0, 0, []);
+  enumerate(0, 0, 0);
 
   const placedPaths = new Set(bestPlacements.map((p) => p.path));
   for (const entry of placeable) {

@@ -10,27 +10,92 @@ export { DAY_END, DAY_START, ROOM_BUFFER, TICK, startInstant } from '../domain/s
 export { DEMO_ACCOUNTS, DEMO_NOW, DEMO_SCENARIOS } from './seed.ts';
 
 export type DemoStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
+export const DEMO_STORAGE_KEY = 'orbit-demo-v1';
+const KEY = DEMO_STORAGE_KEY;
+const PROBE_KEY = 'orbit-demo-probe';
+
+let localOpSeq = 0;
+export function nextOperationId(): string {
+  try {
+    if (typeof globalThis.crypto?.randomUUID === 'function') {
+      return globalThis.crypto.randomUUID();
+    }
+  } catch {
+    // Secure-context crypto may throw in restricted origins; use synthetic fallback.
+  }
+  localOpSeq += 1;
+  return `demo-op-${Date.now().toString(36)}-${localOpSeq}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 type Receipt = { id: string; actorId: string; payload: string; result: OrbitResult; uncertain: boolean };
 type Envelope = {
   schema: 1; state: OrbitState; accountId: string | null; sessionRevision: number;
+  epoch?: number;
   now: string; scenario: DemoScenario; receipts: Receipt[];
 };
-const KEY = 'orbit-demo-v1';
-const fresh = (sessionRevision = 0): Envelope => ({
-  schema: 1, state: seedState(), accountId: null, sessionRevision, now: DEMO_NOW, scenario: 'normal', receipts: [],
+const fresh = (sessionRevision = 0, epoch = 0): Envelope => ({
+  schema: 1, state: seedState(), accountId: null, sessionRevision, epoch, now: DEMO_NOW, scenario: 'normal', receipts: [],
 });
 const accountFor = (id: string | null) => DEMO_ACCOUNTS.find((account) => account.id === id) ?? null;
 const failure = (code: Extract<OrbitResult, { ok: false }>['code'], message: string, operationId?: string): OrbitResult =>
   ({ ok: false, code, message, ...(operationId ? { operationId } : {}) });
 const uncertain = (id: string) => failure('UNCERTAIN', 'Hasil belum pasti. Periksa hasil operasi sebelum mencoba lagi.', id);
 
-function defaultStorage(): DemoStorage {
+type ProbedStorage = {
+  storage: DemoStorage;
+  memoryMode: boolean;
+};
+
+function defaultStorage(): ProbedStorage {
   try {
     const storage = globalThis.localStorage;
-    if (storage) { storage.getItem(KEY); return storage; }
-  } catch { /* Browser storage can be blocked. */ }
+    if (storage) {
+      storage.getItem(KEY);
+      storage.setItem(PROBE_KEY, '1');
+      if (typeof storage.removeItem === 'function') storage.removeItem(PROBE_KEY);
+      return { storage, memoryMode: false };
+    }
+  } catch { /* Browser storage can be blocked for read or write. */ }
   let memory: string | null = null;
-  return { getItem: () => memory, setItem: (_key, value) => { memory = value; } };
+  return {
+    storage: { getItem: () => memory, setItem: (_key, value) => { memory = value; } },
+    memoryMode: true,
+  };
+}
+
+function isValidEnvelope(value: unknown): value is Envelope {
+  if (!value || typeof value !== 'object') return false;
+  const e = value as Record<string, unknown>;
+  if (e.schema !== 1 || !Number.isInteger(e.sessionRevision)) return false;
+  if (e.epoch !== undefined && !Number.isInteger(e.epoch)) return false;
+  if (e.accountId !== null && (typeof e.accountId !== 'string' || !accountFor(e.accountId))) return false;
+  if (typeof e.now !== 'string' || !Number.isFinite(Date.parse(e.now))) return false;
+  if (typeof e.scenario !== 'string' || !Object.hasOwn(DEMO_SCENARIOS, e.scenario)) return false;
+  if (!Array.isArray(e.receipts)) return false;
+  for (const r of e.receipts) {
+    if (!r || typeof r !== 'object') return false;
+    const item = r as Record<string, unknown>;
+    if (typeof item.id !== 'string' || typeof item.actorId !== 'string' || typeof item.payload !== 'string' || typeof item.uncertain !== 'boolean') return false;
+    if (!item.result || typeof item.result !== 'object' || typeof (item.result as Record<string, unknown>).ok !== 'boolean') return false;
+  }
+  const st = e.state as Record<string, unknown> | undefined;
+  if (!st || typeof st !== 'object') return false;
+  const sem = st.semester as Record<string, unknown> | undefined;
+  if (!sem || sem.id !== '2026-ganjil' || typeof sem.weeks !== 'number' || sem.weeks <= 0 || typeof sem.startDate !== 'string') return false;
+  if (typeof st.version !== 'number' || !Number.isFinite(st.version)) return false;
+  if (
+    !Array.isArray(st.rooms) ||
+    !Array.isArray(st.blackouts) ||
+    !Array.isArray(st.sessions) ||
+    !Array.isArray(st.krs) ||
+    !Array.isArray(st.unavailability) ||
+    typeof st.kaprodiId !== 'string' ||
+    !Array.isArray(st.tickets) ||
+    !Array.isArray(st.notices) ||
+    !Array.isArray(st.history) ||
+    !Array.isArray(st.audit)
+  ) return false;
+  return true;
 }
 
 function canonical(value: unknown): string {
@@ -39,25 +104,90 @@ function canonical(value: unknown): string {
     .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
 }
 
-export function createDemo(storage: DemoStorage = defaultStorage()): DemoAdapter {
+const MAX_RESOLVED_RECEIPTS = 100;
+
+function compactReceipts(receipts: Receipt[]): Receipt[] {
+  let resolvedCount = 0;
+  for (const r of receipts) {
+    if (!r.uncertain) resolvedCount++;
+  }
+  if (resolvedCount <= MAX_RESOLVED_RECEIPTS) return receipts;
+  let toDrop = resolvedCount - MAX_RESOLVED_RECEIPTS;
+  return receipts.filter((r) => {
+    if (r.uncertain) return true;
+    if (toDrop > 0) {
+      toDrop--;
+      return false;
+    }
+    return true;
+  });
+}
+
+export function createDemo(customStorage?: DemoStorage): DemoAdapter {
+  const probed = customStorage ? { storage: customStorage, memoryMode: false } : defaultStorage();
+  const storage = probed.storage;
   let busy = false;
+  let cachedRaw: string | null = null;
+  let cachedEnv: Envelope | null = null;
+  let lastWarning: string | null = probed.memoryMode
+    ? 'Penyimpanan lokal tidak dapat ditulis; demo berjalan di memori tab ini saja.'
+    : null;
+
   // ponytail: one synchronous browser storage commit; no cross-tab transaction or real authentication.
   const load = (): Envelope => {
-    const raw = storage.getItem(KEY);
+    let raw: string | null = null;
+    try {
+      raw = storage.getItem(KEY);
+    } catch {
+      cachedRaw = null;
+      cachedEnv = null;
+      lastWarning = 'Penyimpanan lokal tidak dapat dibaca; memakai keadaan awal sementara.';
+      return fresh();
+    }
     if (raw) {
+      if (raw === cachedRaw && cachedEnv) return cachedEnv;
       try {
-        const saved = JSON.parse(raw) as Envelope | null;
-        if (saved?.schema === 1 && saved.state?.semester?.id === '2026-ganjil' &&
-            Number.isInteger(saved.sessionRevision) && Array.isArray(saved.receipts)) return saved;
-      } catch { /* Discard malformed synthetic snapshots. */ }
+        const parsed = JSON.parse(raw) as unknown;
+        if (isValidEnvelope(parsed)) {
+          cachedRaw = raw;
+          cachedEnv = parsed;
+          return parsed;
+        }
+        lastWarning = 'Data demo tersimpan rusak atau tidak lengkap dan telah dikembalikan ke awal.';
+      } catch {
+        lastWarning = 'Data demo tersimpan bukan JSON valid dan telah dikembalikan ke awal.';
+      }
+      cachedRaw = null;
+      cachedEnv = null;
+    } else {
+      cachedRaw = null;
+      cachedEnv = null;
     }
     return fresh();
   };
-  const save = (value: Envelope): void => storage.setItem(KEY, JSON.stringify(value));
+  const save = (value: Envelope): void => {
+    const compacted = value.receipts.length > MAX_RESOLVED_RECEIPTS
+      ? { ...value, receipts: compactReceipts(value.receipts) }
+      : value;
+    const serialized = JSON.stringify(compacted);
+    try {
+      storage.setItem(KEY, serialized);
+      cachedRaw = serialized;
+      cachedEnv = compacted;
+      if (!probed.memoryMode && lastWarning?.startsWith('Gagal menyimpan')) {
+        lastWarning = null;
+      }
+    } catch {
+      lastWarning = 'Gagal menyimpan perubahan demo ke penyimpanan lokal (kuota penuh atau diblokir).';
+      throw new Error(lastWarning);
+    }
+  };
   const getAccount = () => structuredClone(accountFor(load().accountId));
 
   return {
     getAccount,
+    getEpoch: () => load().epoch ?? 0,
+    storageWarning: () => lastWarning,
     switchAccount(id) {
       const current = load();
       const account = accountFor(id);
@@ -81,16 +211,19 @@ export function createDemo(storage: DemoStorage = defaultStorage()): DemoAdapter
       const { state, accountId, now } = load();
       return reviewAs(state, accountFor(accountId), now, ticketId);
     },
-    async mutate(command: OrbitCommand, { operationId, delayMs }: MutationOptions = {}) {
+    async mutate(command: OrbitCommand, { operationId, delayMs, actorId }: MutationOptions = {}) {
       if (busy) return failure('BUSY', 'Operasi lain masih berjalan.');
       busy = true;
       try {
         const initial = load();
         const actor = accountFor(initial.accountId);
         if (!actor) return failure('AUTH_REQUIRED', 'Pilih akun demo terlebih dahulu.');
+        if (actorId && actor.id !== actorId) {
+          return failure('SESSION_CHANGED', 'Akun demo berubah; muat ulang atau masuk kembali sebelum mengirim.');
+        }
         const input = structuredClone(command);
         const payload = canonical(input);
-        const id = operationId ?? crypto.randomUUID();
+        const id = operationId ?? nextOperationId();
         const fromReceipt = (receipts: Receipt[]) => {
           const prior = receipts.find((item) => item.id === id && item.actorId === actor.id);
           if (!prior) {
@@ -104,7 +237,11 @@ export function createDemo(storage: DemoStorage = defaultStorage()): DemoAdapter
         if (prior) return prior;
         await new Promise<void>((resolve) => setTimeout(resolve, Number.isFinite(delayMs) ? Math.max(0, Math.min(600, delayMs!)) : 120));
         const current = load();
-        if (initial.sessionRevision !== current.sessionRevision || initial.accountId !== current.accountId) {
+        if (
+          initial.sessionRevision !== current.sessionRevision ||
+          initial.accountId !== current.accountId ||
+          (actorId && current.accountId !== actorId)
+        ) {
           return failure('SESSION_CHANGED', 'Akun demo berubah; operasi tidak dijalankan.');
         }
         const settled = fromReceipt(current.receipts);
@@ -135,7 +272,7 @@ export function createDemo(storage: DemoStorage = defaultStorage()): DemoAdapter
         save({ ...current, now, state: outcome.state, scenario: scenario === 'normal' ? current.scenario : 'normal', receipts: [...current.receipts, receipt] });
         return hide ? uncertain(id) : outcome.result;
       } catch {
-        return failure('FAILED', 'Penyimpanan demo tidak tersedia; muat ulang untuk memeriksa keadaan.');
+        return failure('FAILED', lastWarning ?? 'Penyimpanan demo tidak tersedia; muat ulang untuk memeriksa keadaan.');
       } finally {
         busy = false;
       }
@@ -163,6 +300,9 @@ export function createDemo(storage: DemoStorage = defaultStorage()): DemoAdapter
       if (now.slice(0, 16) !== value.slice(0, 16)) throw new RangeError('Invalid WIB date.');
       save({ ...load(), now });
     },
-    reset() { save(fresh(load().sessionRevision + 1)); },
+    reset() {
+      const current = load();
+      save(fresh(current.sessionRevision + 1, (current.epoch ?? 0) + 1));
+    },
   };
 }
