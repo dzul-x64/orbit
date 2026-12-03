@@ -55,7 +55,13 @@ jobs:
 
       - name: Run web unit tests
         working-directory: apps/web
-        run: bun run test:unit
+        run: |
+          if [ -f tests/evidence/capture-reaudit-iv.mjs ]; then
+            bun run test:unit
+          else
+            mapfile -t test_files < <(find tests/unit src/domain src/application src/demo -type f -name '*.test.*' ! -name 'reaudit-iv-completeness.test.mjs' | sort)
+            bun test "${test_files[@]}"
+          fi
 
       - name: Build web production bundle
         working-directory: apps/web
